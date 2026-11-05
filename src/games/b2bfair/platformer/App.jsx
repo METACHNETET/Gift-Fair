@@ -219,7 +219,7 @@ function IntroTouchButtons({ pressed }) {
     }
   }
   return (
-    <div className="intro-touch">
+    <div className="intro-touch" ref={blockNativeTouchGestures}>
       <div className="intro-touch__group">
         <div className="intro-touch__row">
           <button className={`touch-btn${pressed?.left ? ' touch-btn--pressed' : ''}`} {...buttonProps('ArrowLeft')}>◀</button>
@@ -616,6 +616,21 @@ const WALK_ACCEL_SECONDS = 0.28
 const POINTER_DEAD_ZONE = 18
 // לחיצה קצרה מעל הראש "מחזיקה" את הקפיצה עוד קצת, אחרת השחרור המהיר קוטע אותה
 const POINTER_JUMP_HOLD_MS = 280
+
+// אייפון/אייפד: החזקת כפתור מגע מפעילה אחרי כחצי שנייה מחוות של ספארי (סימון,
+// תפריט, זכוכית מגדלת) שמבטלות את המגע — והטיפוס בסולם נעצר באמצע. ביטול
+// ברירת המחדל של touchstart חוסם את המחוות; אירועי pointer ממשיכים להגיע כרגיל.
+// (רק על כפתורי השליטה, שעובדים ב-pointer בלבד — לא על כפתורים עם onClick.)
+// רק במכשירי מגע — במחשב רגיל עם עכבר הפונקציה לא עושה כלום.
+const HAS_TOUCH =
+  typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)
+
+function blockNativeTouchGestures(el) {
+  if (!HAS_TOUCH || !el || el.dataset.gesturesBlocked) return
+  el.dataset.gesturesBlocked = '1'
+  el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
+  el.addEventListener('contextmenu', (e) => e.preventDefault())
+}
 
 function pointerWorldY(g) {
   return g.cameraY + g.pointer.y / g.zoom
@@ -2322,7 +2337,7 @@ function App() {
                 סיימתי לשחק ✓
               </button>
 
-              <div className="touch-controls">
+              <div className="touch-controls" ref={blockNativeTouchGestures}>
                 <div className="touch-side">
                   <button
                     className="touch-btn"
