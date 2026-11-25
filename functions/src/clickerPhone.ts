@@ -1,5 +1,5 @@
 // משחק קליקרים — מענה טלפוני דרך שלוחת API של ימות המשיח (לטלפונים כשרים).
-// ימות המשיח קוראת לכתובת הזו בכל הקשה, עם כל המשתנים שנאספו בשיחה (pin, ans) ועם ApiPhone.
+// ימות המשיח קוראת לכתובת הזו בכל הקשה, עם ApiPhone, ApiCallId והמשתנים שנאספו בשיחה.
 // התשובה היא טקסט פקודות של ימות המשיח (id_list_message / read / go_to_folder).
 //
 // הגדרת השלוחה בימות המשיח (ext.ini):
@@ -22,16 +22,27 @@ type Game = {
 
 // בטקסט להקראה אסור להשתמש בתווים שיש להם משמעות בפקודות של ימות המשיח
 function say(text: string) {
-  return "t-" + text.replace(/[.,\-=&"'\n\r]/g, " ").replace(/\s+/g, " ").trim();
+  return "t-" + text.replace(/[.,\-=&|"'\n\r]/g, " ").replace(/\s+/g, " ").trim();
 }
 function msg(...parts: string[]) {
   return "id_list_message=" + parts.map(say).join(".");
 }
+// לכל בקשת הקשה שם משתנה חדש (p<זמן> / a<זמן>), כדי שימות המשיח תמיד תבקש הקשה חדשה
+// ולא תשתמש בערך קודם. בצד השרת לוקחים תמיד את המשתנה האחרון.
 function readPin(prompt: string) {
-  return `read=${say(prompt)}=pin,no,4,4,15,No,yes,no`;
+  return `read=${say(prompt)}=p${Date.now()},yes,4,4,15,No,yes,no`;
 }
 function readAns(prompt: string) {
-  return `read=${say(prompt)}=ans,no,1,1,30,No,yes,no`;
+  return `read=${say(prompt)}=a${Date.now()},yes,1,1,30,No,yes,no`;
+}
+function latest(p: Record<string, string>, prefix: "p" | "a") {
+  const re = prefix === "p" ? /^p(\d+)$/ : /^a(\d+)$/;
+  let best: { n: number; val: string } | null = null;
+  for (const [k, v] of Object.entries(p)) {
+    const m = re.exec(k);
+    if (m && (!best || Number(m[1]) > best.n)) best = { n: Number(m[1]), val: v.trim() };
+  }
+  return best ? best.val : null;
 }
 const HANGUP = "go_to_folder=hangup";
 
@@ -60,31 +71,38 @@ export async function handleClickerPhone(req: Request, res: Response) {
     return;
   }
   const pid = "tel" + phone;
-
-  const pin = (p.pin || "").trim();
-  if (!/^\d{4}$/.test(pin)) {
-    send(readPin("ברוכים הבאים לחידון הקישו את קוד המשחק שמופיע על המסך"));
-    return;
-  }
-
   const db = getFirestore(DB_ID);
-  const gameRef = db.collection("clicker_games").doc(pin);
-  const snap = await gameRef.get();
-  if (!snap.exists) {
-    send(readPin("הקוד שגוי הקישו שוב את קוד המשחק"));
-    return;
-  }
-  const game = snap.data() as Game;
+  const callId = (p.ApiCallId || "").replace(/[^\w-]/g, "").slice(0, 100);
+  const callRef = callId ? db.collection("clicker_phone_calls").doc(callId) : null;
 
-  // הקשה ראשונה אחרי הקוד — הצטרפות למשחק
-  if (p.ans === undefined) {
+  const ans = latest(p, "a");
+  let pin = latest(p, "p");
+
+  // ─── שלב ההצטרפות: עדיין לא התבקשה תשובה בשיחה הזו ───
+  if (ans === null) {
+    if (pin === null) {
+      send(readPin("ברוכים הבאים לחידון הקישו את קוד המשחק שמופיע על המסך"));
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      send(readPin("הקישו את קוד המשחק בן ארבע הספרות"));
+      return;
+    }
+    const gameRef = db.collection("clicker_games").doc(pin);
+    const snap = await gameRef.get();
+    if (!snap.exists) {
+      send(readPin("הקוד שגוי הקישו שוב את קוד המשחק"));
+      return;
+    }
     const playerRef = gameRef.collection("players").doc(pid);
     if (!(await playerRef.get()).exists) {
       const saved = await db.collection("clicker_phone_names").doc(phone).get();
       const name = (saved.exists && (saved.data()?.name as string)) || `טלפון ${phone.slice(-4)}`;
       await playerRef.set({ name, joinedAt: FieldValue.serverTimestamp(), phone: true });
     }
-    if (game.status === "ended") {
+    // שומרים את הקוד לשיחה, למקרה שימות המשיח לא שולחת שוב משתנים קודמים
+    if (callRef) await callRef.set({ pin, at: FieldValue.serverTimestamp() });
+    if ((snap.data() as Game).status === "ended") {
       send(msg("החידון הזה כבר הסתיים"), HANGUP);
       return;
     }
@@ -95,6 +113,22 @@ export async function handleClickerPhone(req: Request, res: Response) {
     return;
   }
 
+  // ─── שלב המשחק ───
+  if (pin === null || !/^\d{4}$/.test(pin)) {
+    pin = callRef ? (((await callRef.get()).data()?.pin as string | undefined) ?? null) : null;
+  }
+  if (!pin) {
+    send(readPin("הקישו את קוד המשחק"));
+    return;
+  }
+  const gameRef = db.collection("clicker_games").doc(pin);
+  const snap = await gameRef.get();
+  if (!snap.exists) {
+    send(msg("המשחק לא נמצא"), HANGUP);
+    return;
+  }
+  const game = snap.data() as Game;
+  const pressed = /^\d$/.test(ans) ? ans : null; // ריק / None = לא הקישו בזמן
   const myScore = game.scores?.[pid]?.score ?? 0;
 
   if (game.status === "ended") {
@@ -104,6 +138,12 @@ export async function handleClickerPhone(req: Request, res: Response) {
       msg("החידון הסתיים", ...(place > 0 ? [`הגעתם למקום ${place} מתוך ${ranks.length}`] : []), `הניקוד שלכם ${myScore}`, "תודה שהשתתפתם"),
       HANGUP,
     );
+    return;
+  }
+
+  // לא הקישו בזמן ההמתנה — ממשיכים לחכות בשקט
+  if (!pressed) {
+    send(readAns(game.status === "question" ? "הקישו את מספר התשובה" : "ממתינים"));
     return;
   }
 
@@ -125,8 +165,8 @@ export async function handleClickerPhone(req: Request, res: Response) {
 
   // status === "question"
   const n = game.current?.options.length ?? 0;
-  const choice = Number(p.ans) - 1;
-  if (!p.ans || !Number.isInteger(choice) || choice < 0 || choice >= n) {
+  const choice = Number(pressed) - 1;
+  if (choice < 0 || choice >= n) {
     send(readAns(`הקישו מספר בין 1 ל ${n}`));
     return;
   }
