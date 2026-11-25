@@ -66,6 +66,10 @@
                                          "function":  "sendB2BThankYou"
                                      },
                                      {
+                                         "source":  "/api/clicker-phone",
+                                         "function":  "clickerPhone"
+                                     },
+                                     {
                                          "source":  "**",
                                          "destination":  "/index.html"
                                      }

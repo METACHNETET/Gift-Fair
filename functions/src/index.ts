@@ -314,3 +314,12 @@ export const saveFinale = onRequest((req, res) => {
     }
   });
 });
+
+// ─── משחק קליקרים: מענה טלפוני (ימות המשיח) ───
+import { handleClickerPhone } from "./clickerPhone";
+export const clickerPhone = onRequest({ invoker: "public" }, (req, res) => {
+  handleClickerPhone(req, res).catch((err) => {
+    console.error("clickerPhone failed:", err);
+    res.status(200).send("id_list_message=t-אירעה שגיאה נסו שוב&read=t-ממתינים=ans,no,1,1,30,No,yes,no");
+  });
+});

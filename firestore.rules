@@ -14,6 +14,56 @@ service cloud.firestore {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    // ─── משחק קליקרים (חידון קבוצתי) ───
+    function isQuizAdmin() {
+      return isSignedIn() && request.auth.token.email in ['d0527181611@gmail.com', 'dvoraz@schoolframe.net'];
+    }
+
+    // החידונים עם התשובות הנכונות — מנהלות בלבד
+    match /clicker_quizzes/{quizId} {
+      allow read, write: if isQuizAdmin();
+    }
+
+    // שמות שנתנו למשתתפים טלפוניים (נזכרים בין משחקים)
+    match /clicker_phone_names/{phone} {
+      allow read, write: if isQuizAdmin();
+    }
+
+    match /clicker_games/{gameId} {
+      function game() {
+        return get(/databases/$(database)/documents/clicker_games/$(gameId)).data;
+      }
+
+      allow read: if true;
+      allow write: if isQuizAdmin();
+
+      match /players/{playerId} {
+        allow read: if true;
+        allow create: if isValidId(playerId) &&
+                         request.resource.data.keys().hasOnly(['name', 'joinedAt']) &&
+                         request.resource.data.name is string &&
+                         request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 30 &&
+                         exists(/databases/$(database)/documents/clicker_games/$(gameId));
+        allow update, delete: if isQuizAdmin();
+      }
+
+      // תשובה אחת לשאלה: מזהה המסמך קבוע ואין עדכון, רק יצירה בזמן שהשאלה פתוחה
+      match /answers/{answerId} {
+        allow read: if true;
+        allow create: if request.resource.data.keys().hasOnly(['playerId', 'name', 'qIndex', 'choice', 'at']) &&
+                         request.resource.data.playerId is string && isValidId(request.resource.data.playerId) &&
+                         request.resource.data.name is string && request.resource.data.name.size() <= 30 &&
+                         request.resource.data.choice is int && request.resource.data.choice >= 0 &&
+                         request.resource.data.at == request.time &&
+                         game().status == 'question' &&
+                         request.resource.data.qIndex == game().qIndex &&
+                         request.resource.data.choice < game().current.options.size() &&
+                         request.time < game().startedAt + duration.value(game().current.seconds + 3, 's') &&
+                         answerId == string(game().qIndex) + '_' + request.resource.data.playerId;
+        allow update, delete: if isQuizAdmin();
+      }
+    }
+
     // Business profiles
     match /businesses/{businessId} {
       function isValidBusiness(data) {
