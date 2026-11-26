@@ -42,6 +42,8 @@
   button { margin-top: 16px; border: 0; border-radius: 14px; background: #e8573f; color: #fff; font-size: 22px; font-weight: 700; padding: 14px 40px; cursor: pointer; font-family: inherit; box-shadow: 0 4px 0 #b83f2b; }
   button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b83f2b; }
   .hidden { display: none; }
+  #muteBtn { position: fixed; top: 10px; left: 10px; z-index: 20; margin: 0; width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 22px; line-height: 46px; background: rgba(12, 70, 78, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+  #muteBtn:active { transform: scale(.92); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
 </style>
 </head>
 <body>
@@ -72,6 +74,9 @@
   </div>
 </div>
 
+<button id="muteBtn" type="button">🔊</button>
+
+<script src="sound.js"></script>
 <script src="businesses.js"></script>
 <script>
 (() => {
@@ -244,13 +249,13 @@
   // ---------- מצב המשחק ----------
   const player = { x: 0, target: 0, bob: 0, shake: 0, hop: 0, face: 'normal', faceT: 0 };
   let blinkT = 3, gifts = [], shots = [], effects = [], fireT = 0, running = false;
-  let queue = [], current = null, caught = 0, missed = 0, wonList = [], phase = 'next', phaseT = 0;
+  let queue = [], current = null, caught = 0, missed = 0, wonList = [], phase = 'next', phaseT = 0, combo = 0;
 
   function reset() {
     player.x = player.target = W / 2;
     gifts = []; shots = []; effects = []; fireT = 0;
     queue = BUSINESSES.map((b, i) => ({ ...b, i })).sort(() => Math.random() - 0.5);
-    current = null; caught = 0; missed = 0; wonList = [];
+    current = null; caught = 0; missed = 0; wonList = []; combo = 0;
     phase = 'next'; phaseT = 0.3;
     updateHud();
   }
@@ -337,6 +342,7 @@
     const g = geometry();
     const dx = player.x + g.raftW * DREIDEL_OFFSET;
     shots.push({ x: dx, y: g.raftY - g.dreidelH * 0.95, r: 2.2 * U, vy: -H * 1.1 });
+    Sound.shoot();
   }
 
   // ---------- לולאה ----------
@@ -357,6 +363,7 @@
       showSign(current); phase = 'intro'; phaseT = 1.3; updateHud();
     } else if (phase === 'intro' && phaseT <= 0) {
       dropGift(current); phase = 'falling';
+      Sound.drop(); Sound.setIntensity((caught + missed) / Math.max(1, BUSINESSES.length));
     }
 
     // תנועה
@@ -393,15 +400,18 @@
       for (const s of shots) {
         if (!s.dead && Math.abs(s.x - (m.x + Math.sin(m.sway) * 8)) < m.size * 0.55 && Math.abs(s.y - m.y) < m.size * 0.55) {
           s.dead = true; m.dead = true;
-          caught++; wonList.push(m.b);
-          burst(m.x, m.y, '#ffd54f', '🎁');
+          caught++; wonList.push(m.b); combo++;
+          // רצף תפיסות: הצליל עולה והמספר מוצג
+          burst(m.x, m.y, '#ffd54f', combo >= 2 ? `🔥 x${combo}` : '🎁');
+          Sound.success(combo);
           player.hop = 0.35; setFace('pleased', 900);
           hideSign(true); phase = 'next'; phaseT = 1.2; updateHud();
           break;
         }
       }
       if (!m.dead && m.y - m.size * 0.3 > seaTop + 10) {
-        m.dead = true; missed++;
+        m.dead = true; missed++; combo = 0;
+        Sound.fail();
         splash(m.x); player.shake = 0.35; setFace('shocked', 800);
         hideSign(false); phase = 'next'; phaseT = 1.1; updateHud();
       }
@@ -516,9 +526,11 @@
     sign.className = 'out-right';
     reset(); running = true;
     $('start').classList.add('hidden'); $('end').classList.add('hidden');
+    Sound.init(); Sound.click(); Sound.startMusic(); // הלחיצה על הכפתור מאפשרת שמע גם בטלפון
   }
   function endGame() {
     running = false;
+    Sound.stopMusic(); Sound.end(caught > 0);
     $('endTitle').textContent = caught ? 'כל הכבוד!' : 'אוי, הכול נפל לים 🌊';
     $('endText').textContent = caught
       ? `תפסת ${caught} מתוך ${BUSINESSES.length} מתנות:`
@@ -534,6 +546,13 @@
     }
     $('end').classList.remove('hidden');
   }
+  // כפתור השתקה
+  const muteBtn = $('muteBtn');
+  const paintMute = () => { muteBtn.textContent = Sound.isMuted() ? '🔇' : '🔊'; muteBtn.setAttribute('aria-label', Sound.isMuted() ? 'הפעלת צלילים' : 'השתקה'); };
+  muteBtn.onclick = e => { e.stopPropagation(); Sound.init(); Sound.setMuted(!Sound.isMuted()); paintMute(); Sound.click(); };
+  muteBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  paintMute();
+
   $('startBtn').onclick = startGame;
   $('againBtn').onclick = startGame;
 
