@@ -30,6 +30,23 @@
   #sign .won { position: absolute; top: 6%; left: 50%; transform: translateX(-50%) scale(0); background: #e8573f; color: #fff; font-weight: 800; font-size: 15px; padding: 4px 14px; border-radius: 999px; transition: transform .35s cubic-bezier(.3,1.6,.5,1); white-space: nowrap; }
   #sign.got .won { transform: translateX(-50%) scale(1); }
   .wonlist { list-style: none; padding: 0; margin: 10px 0 0; max-height: 34vh; overflow: auto; text-align: right; }
+  /* מסך הסיום: בחירת מתנות */
+  #end .card { display: flex; flex-direction: column; max-height: 92dvh; box-sizing: border-box; padding: 20px 18px; max-width: 400px; width: 92%; }
+  #end .card > img { width: 84px; align-self: center; }
+  #end .card p { font-size: 16px; margin: 4px 0; }
+  #end .wonlist { flex: 1 1 auto; max-height: none; min-height: 120px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px #f0e6d6; }
+  .wonlist .sec { position: sticky; top: 0; z-index: 1; background: #fdf1dc; color: #8a5a2b; font-size: 13px; font-weight: 800; padding: 6px 10px; border-bottom: 1px solid #f0e6d6; }
+  .wonlist li.pick { cursor: pointer; padding: 9px 10px; transition: background .15s; -webkit-tap-highlight-color: transparent; }
+  .wonlist li.pick:active { background: #fff3e0; }
+  .wonlist li.pick .txt { flex: 1; min-width: 0; }
+  .wonlist li.pick .txt small { color: #6b5a48; }
+  .wonlist li.pick.on { background: #f1fbf3; }
+  .wonlist .check { flex: none; width: 28px; height: 28px; border-radius: 8px; border: 2px solid #d8c7ad; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; color: transparent; transition: all .15s; }
+  .wonlist li.on .check { background: #27ae60; border-color: #27ae60; color: #fff; transform: scale(1.05); }
+  .pickbar { margin-top: 8px; font-size: 15px; font-weight: 700; color: #3d6268; min-height: 20px; }
+  #end button { margin-top: 10px; padding: 12px 20px; font-size: 20px; }
+  #end button.secondary { background: none; color: #8a5a2b; box-shadow: none; font-size: 16px; padding: 6px; margin-top: 4px; text-decoration: underline; }
+  #confirmBtn.done { background: #27ae60; box-shadow: 0 4px 0 #1e8449; }
   .wonlist li { display: flex; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid #f0e6d6; font-size: 15px; line-height: 1.3; }
   .wonlist .dot { flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; overflow: hidden; background: #fff; }
   .wonlist .dot img { width: 100%; height: 100%; object-fit: contain; }
@@ -70,7 +87,9 @@
     <h1 id="endTitle">כל הכבוד!</h1>
     <p id="endText"></p>
     <ul class="wonlist" id="wonList"></ul>
-    <button id="againBtn">שוב!</button>
+    <div class="pickbar"><span id="pickCount"></span></div>
+    <button id="confirmBtn">אלה המתנות שלי ✓</button>
+    <button id="againBtn" class="secondary">לשחק שוב</button>
   </div>
 </div>
 
@@ -532,20 +551,71 @@
     running = false;
     Sound.stopMusic(); Sound.end(caught > 0);
     $('endTitle').textContent = caught ? 'כל הכבוד!' : 'אוי, הכול נפל לים 🌊';
-    $('endText').textContent = caught
-      ? `תפסת ${caught} מתוך ${BUSINESSES.length} מתנות:`
-      : 'לא נורא, אפשר לנסות שוב!';
-    const ul = $('wonList'); ul.innerHTML = '';
-    for (const b of wonList) {
-      const li = document.createElement('li');
-      const dot = document.createElement('span'); dot.className = 'dot'; fillLogo(dot, b);
-      const txt = document.createElement('span');
-      const nm = document.createElement('b'); nm.textContent = b.name;
-      txt.append(nm, document.createElement('br'), b.gift);
-      li.append(dot, txt); ul.append(li);
-    }
+    $('endText').textContent = (caught
+      ? `תפסת ${caught} מתוך ${BUSINESSES.length} מתנות! `
+      : 'לא נורא – ')
+      + 'אפשר לסמן ✓ מתנות שרוצים להוסיף, ולהוריד את הסימון ממה שלא מתאים.';
+    buildPickList();
     $('end').classList.remove('hidden');
   }
+
+  // ---------- בחירת מתנות בסוף ----------
+  // קודם המתנות שעוד לא נבחרו (בלי סימון), ומתחתיהן באותה רשימה – מה שנתפס (מסומן)
+  let picked = new Set();
+  function buildPickList() {
+    picked = new Set(wonList.map(b => b.i));
+    const all = BUSINESSES.map((b, i) => ({ ...b, i }));
+    const notYet = all.filter(b => !picked.has(b.i));
+    const got = all.filter(b => picked.has(b.i));
+    const ul = $('wonList'); ul.innerHTML = ''; ul.scrollTop = 0;
+    const section = (title, list) => {
+      if (!list.length) return;
+      const h = document.createElement('li'); h.className = 'sec'; h.textContent = title; ul.append(h);
+      for (const b of list) ul.append(pickRow(b));
+    };
+    section(`מתנות שעוד לא בחרת (${notYet.length})`, notYet);
+    section(`המתנות שתפסת (${got.length})`, got);
+    $('confirmBtn').classList.remove('done');
+    $('confirmBtn').textContent = 'אלה המתנות שלי ✓';
+    updatePickCount();
+  }
+  function pickRow(b) {
+    const li = document.createElement('li'); li.className = 'pick' + (picked.has(b.i) ? ' on' : '');
+    li.setAttribute('role', 'checkbox'); li.tabIndex = 0;
+    li.setAttribute('aria-checked', picked.has(b.i));
+    const dot = document.createElement('span'); dot.className = 'dot'; fillLogo(dot, b);
+    const txt = document.createElement('span'); txt.className = 'txt';
+    const nm = document.createElement('b'); nm.textContent = b.name;
+    const gf = document.createElement('small'); gf.textContent = b.gift;
+    txt.append(nm, document.createElement('br'), gf);
+    const box = document.createElement('span'); box.className = 'check'; box.textContent = '✓';
+    li.append(dot, txt, box);
+    const toggle = () => {
+      const on = !picked.has(b.i);
+      on ? picked.add(b.i) : picked.delete(b.i);
+      li.classList.toggle('on', on); li.setAttribute('aria-checked', on);
+      on ? Sound.click() : Sound.shoot();
+      $('confirmBtn').classList.remove('done'); $('confirmBtn').textContent = 'אלה המתנות שלי ✓';
+      updatePickCount();
+    };
+    li.onclick = toggle;
+    li.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); } };
+    return li;
+  }
+  function updatePickCount() {
+    const n = picked.size;
+    $('pickCount').textContent = n ? `נבחרו ${n} מתנות 🎁` : 'עוד לא נבחרו מתנות';
+    $('confirmBtn').disabled = !n; $('confirmBtn').style.opacity = n ? 1 : .5;
+  }
+  // הבחירה הסופית – זמינה לשליחה (window.HANUKKAH_PICKED) ונשמרת בדפדפן
+  $('confirmBtn').onclick = () => {
+    const chosen = BUSINESSES.filter((b, i) => picked.has(i)).map(b => ({ name: b.name, gift: b.gift }));
+    window.HANUKKAH_PICKED = chosen;
+    try { localStorage.setItem('hanukkahFairPicked', JSON.stringify(chosen)); } catch (e) {}
+    window.dispatchEvent(new CustomEvent('hanukkah-picked', { detail: chosen }));
+    $('confirmBtn').classList.add('done'); $('confirmBtn').textContent = `✓ נשמרו ${chosen.length} מתנות`;
+    Sound.success(1);
+  };
   // כפתור השתקה
   const muteBtn = $('muteBtn');
   const paintMute = () => { muteBtn.textContent = Sound.isMuted() ? '🔇' : '🔊'; muteBtn.setAttribute('aria-label', Sound.isMuted() ? 'הפעלת צלילים' : 'השתקה'); };
