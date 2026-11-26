@@ -296,7 +296,8 @@
   const keys = {};
   window.addEventListener('keydown', e => { keys[e.key] = true; });
   window.addEventListener('keyup', e => { keys[e.key] = false; });
-  function pointer(e) { if (running) player.target = e.clientX; }
+  // הסביבון (ולא מרכז הרפסודה) עומד מתחת לאצבע – כך מכוונים ישר למתנה, גם בקצוות
+  function pointer(e) { if (running) player.target = e.clientX - geometry().raftW * DREIDEL_OFFSET; }
   canvas.addEventListener('pointerdown', pointer);
   canvas.addEventListener('pointermove', e => { if (e.pressure > 0 || e.pointerType === 'mouse') pointer(e); });
 
@@ -322,6 +323,8 @@
     });
   }
 
+  const DREIDEL_OFFSET = 0.24; // מיקום הסביבון ביחס למרכז הרפסודה (חלק מרוחב הרפסודה)
+
   function geometry() {
     const raftW = 56 * U, raftH = raftW * 111 / 600;
     const raftY = seaTop - raftH * 0.35 + Math.sin(player.bob) * 3;
@@ -332,7 +335,7 @@
 
   function fire() {
     const g = geometry();
-    const dx = player.x + g.raftW * 0.24;
+    const dx = player.x + g.raftW * DREIDEL_OFFSET;
     shots.push({ x: dx, y: g.raftY - g.dreidelH * 0.95, r: 2.2 * U, vy: -H * 1.1 });
   }
 
@@ -360,7 +363,9 @@
     const kdir = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
     if (kdir) player.target = player.x + kdir * W;
     const g = geometry();
-    const minX = g.raftW / 2, maxX = W - g.raftW / 2;
+    // הרפסודה יכולה לצאת חלקית מהמסך, כדי שהסביבון יגיע עד הקצה ויוכל לירות על מתנות בשוליים
+    const edge = 3 * U, off = g.raftW * DREIDEL_OFFSET;
+    const minX = edge - off, maxX = W - edge - off;
     player.target = Math.max(minX, Math.min(maxX, player.target));
     const maxSpeed = W * 1.1 * dt;
     const d = player.target - player.x;
@@ -471,7 +476,7 @@
     const faceImg = img['face_' + player.face] || img.face_normal;
     drawImg(faceImg, px - g.raftW * 0.17, g.raftY - g.donutH * 0.42 + hopY, g.donutW, g.donutH, Math.sin(player.bob) * 0.04);
     const spin = running ? Math.sin(time * 18) * 0.12 : 0;
-    drawImg(img.dreidel, px + g.raftW * 0.24, g.raftY - g.dreidelH * 0.4, g.dreidelW, g.dreidelH, spin);
+    drawImg(img.dreidel, px + g.raftW * DREIDEL_OFFSET, g.raftY - g.dreidelH * 0.4, g.dreidelW, g.dreidelH, spin);
     drawImg(img.raft, px, g.raftY + g.raftH * 0.15, g.raftW, g.raftH, Math.sin(player.bob) * 0.02);
 
     // יריות – מטבעות זהב
