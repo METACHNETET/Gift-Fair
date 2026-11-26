@@ -122,7 +122,10 @@
     gift1: 'assets/gift1.png', gift2: 'assets/gift2.png', gift3: 'assets/gift3.png', gift4: 'assets/gift4.png',
   };
   for (const [k, v] of Object.entries(FACES)) srcs['face_' + k] = v;
-  BUSINESSES.forEach((b, i) => { if (b.logo) srcs['logo' + i] = b.logo; });
+  BUSINESSES.forEach((b, i) => {
+    if (b.logo) srcs['logo' + i] = b.logo;
+    if (b.icon) srcs['icon' + i] = b.icon; // האייקון הסרוג של המתנה
+  });
   const img = {};
   const loaded = Promise.all(Object.entries(srcs).map(([k, s]) => new Promise(res => {
     const i = new Image(); i.onload = res; i.onerror = res; i.src = s; img[k] = i;
@@ -342,7 +345,8 @@
       vx: 0,
       sway: Math.random() * Math.PI * 2,
       rot: (Math.random() - .5) * .3,
-      kind: 'gift' + (1 + (b.i % 4)),
+      // האייקון של העסק; אם אין (או שלא נטען) – קופסת מתנה רגילה
+      kind: img['icon' + b.i] && img['icon' + b.i].naturalWidth ? 'icon' + b.i : 'gift' + (1 + (b.i % 4)),
       appear: 0,
     });
   }
