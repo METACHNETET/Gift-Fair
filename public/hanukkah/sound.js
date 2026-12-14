@@ -172,6 +172,14 @@ window.Sound = (() => {
     noise(t + 0.2, 0.35, { vol: 0.05, freq: 9000 });                // נצנוץ
   }
 
+  // המתנה נוחתת על הרפסודה: חבטה רכה וצלצול מטבעות
+  function land() {
+    if (!ready()) return;
+    const t = ac.currentTime;
+    tone(150, t, 0.16, { type: 'sine', vol: 0.22, slideTo: 60 });
+    [0, 0.05, 0.11].forEach((d, i) => tone(mtof(95 + i * 4), t + 0.03 + d, 0.16, { type: 'sine', vol: 0.06 }));
+  }
+
   function fail() {
     if (!ready()) return;
     const t = ac.currentTime;
@@ -209,5 +217,5 @@ window.Sound = (() => {
     }
   }
 
-  return { init, startMusic, stopMusic, setIntensity, shoot, drop, success, fail, end, click, setMuted, isMuted: () => muted };
+  return { init, startMusic, stopMusic, setIntensity, shoot, drop, success, land, fail, end, click, setMuted, isMuted: () => muted };
 })();

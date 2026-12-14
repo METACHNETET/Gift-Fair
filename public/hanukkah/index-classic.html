@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>הסופגנייה על הרפסודה – יריד חנוכה</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2e9fa2; font-family: "Rubik", "Assistant", Arial, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100dvh; }
+  #hud { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; background: rgba(12, 70, 78, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 999px; padding: 6px; color: #fff; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+  #hud .stat { display: flex; flex-direction: column; align-items: center; padding: 0 14px; min-width: 52px; }
+  #hud .stat + .stat { border-right: 1px solid rgba(255,255,255,.25); }
+  #hud .lbl { font-size: 12px; opacity: .9; }
+  #hud .num { font-size: 20px; font-weight: 800; color: #ffd86b; line-height: 1.1; }
+
+  /* הענן עם פרטי העסק */
+  #sign { position: fixed; left: 50%; top: 74px; --w: min(96vw, 480px); width: var(--w); aspect-ratio: 1.93; transform: translateX(-50%); background-size: 100% 100%; pointer-events: none;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(var(--w) * .13) calc(var(--w) * .15) calc(var(--w) * .06); overflow: hidden; box-sizing: border-box; color: #23434a;
+          transition: transform .7s cubic-bezier(.3,1.3,.5,1), opacity .5s; }
+  #sign.out-right { transform: translateX(60vw); opacity: 0; transition: none; }
+  #sign.out-left { transform: translateX(-160vw); opacity: 0; transition: transform .8s ease-in, opacity .8s; }
+  #sign .content { transition: opacity .3s, filter .3s; }
+  #sign.swap .content { opacity: 0; filter: blur(6px); }
+  #sign .float { padding: 4px 18px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,251,240,.92), rgba(255,251,240,.75) 60%, rgba(255,251,240,0)); display: flex; flex-direction: column; align-items: center; animation: float 3.2s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-6px); } }
+  #sign .logo { width: clamp(44px, 13vw, 62px); height: clamp(44px, 13vw, 62px); border-radius: 50%; background: #fff; box-shadow: 0 3px 10px rgba(30,90,100,.25); display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 26px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+  #sign .logo img { width: 100%; height: 100%; object-fit: contain; }
+  #sign .name { font-size: clamp(18px, 5.4vw, 24px); font-weight: 800; line-height: 1.15; }
+  #sign .gift { font-size: clamp(13px, 3.9vw, 17px); line-height: 1.3; margin-top: 4px; color: #3d6268; max-width: 100%; }
+  #sign .won { position: absolute; top: 6%; left: 50%; transform: translateX(-50%) scale(0); background: #e8573f; color: #fff; font-weight: 800; font-size: 15px; padding: 4px 14px; border-radius: 999px; transition: transform .35s cubic-bezier(.3,1.6,.5,1); white-space: nowrap; }
+  #sign.got .won { transform: translateX(-50%) scale(1); }
+  .wonlist { list-style: none; padding: 0; margin: 10px 0 0; max-height: 34vh; overflow: auto; text-align: right; }
+  /* מסך הסיום: בחירת מתנות */
+  #end .card { display: flex; flex-direction: column; max-height: 92dvh; box-sizing: border-box; padding: 20px 18px; max-width: 400px; width: 92%; }
+  #end .card > img { width: 84px; align-self: center; }
+  #end .card p { font-size: 16px; margin: 4px 0; }
+  #end .wonlist { flex: 1 1 auto; max-height: none; min-height: 120px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px #f0e6d6; }
+  .wonlist .sec { position: sticky; top: 0; z-index: 1; background: #fdf1dc; color: #8a5a2b; font-size: 13px; font-weight: 800; padding: 6px 10px; border-bottom: 1px solid #f0e6d6; }
+  .wonlist li.pick { cursor: pointer; padding: 9px 10px; transition: background .15s; -webkit-tap-highlight-color: transparent; }
+  .wonlist li.pick:active { background: #fff3e0; }
+  .wonlist li.pick .txt { flex: 1; min-width: 0; }
+  .wonlist li.pick .txt small { color: #6b5a48; }
+  .wonlist li.pick.on { background: #f1fbf3; }
+  .wonlist .check { flex: none; width: 28px; height: 28px; border-radius: 8px; border: 2px solid #d8c7ad; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; color: transparent; transition: all .15s; }
+  .wonlist li.on .check { background: #27ae60; border-color: #27ae60; color: #fff; transform: scale(1.05); }
+  .pickbar { margin-top: 8px; font-size: 15px; font-weight: 700; color: #3d6268; min-height: 20px; }
+  #end button { margin-top: 10px; padding: 12px 20px; font-size: 20px; }
+  #end button.secondary { background: none; color: #8a5a2b; box-shadow: none; font-size: 16px; padding: 6px; margin-top: 4px; text-decoration: underline; }
+  #confirmBtn.done { background: #27ae60; box-shadow: 0 4px 0 #1e8449; }
+  .wonlist li { display: flex; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid #f0e6d6; font-size: 15px; line-height: 1.3; }
+  .wonlist .dot { flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; overflow: hidden; background: #fff; }
+  .wonlist .dot img { width: 100%; height: 100%; object-fit: contain; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 70, 75, .55); }
+  .card { background: #fffaf0; border-radius: 22px; padding: 28px 26px; max-width: 340px; width: 86%; text-align: center; box-shadow: 0 12px 30px rgba(0,0,0,.25); color: #3a2a1a; }
+  .card h1 { margin: 0 0 10px; font-size: 28px; color: #c0392b; }
+  .card p { margin: 8px 0; font-size: 18px; line-height: 1.5; }
+  .card img { width: 120px; }
+  .card .big { font-size: 46px; font-weight: 800; color: #e67e22; margin: 6px 0; }
+  button { margin-top: 16px; border: 0; border-radius: 14px; background: #e8573f; color: #fff; font-size: 22px; font-weight: 700; padding: 14px 40px; cursor: pointer; font-family: inherit; box-shadow: 0 4px 0 #b83f2b; }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b83f2b; }
+  .hidden { display: none !important; }
+  #menorah { width: 104px; height: 42px; margin: 0 8px; align-self: center; }
+  #menorah .flame { opacity: 0; transition: opacity .5s; }
+  #menorah .on .flame { opacity: 1; animation: flick 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  @keyframes flick { 50% { transform: scale(.85, 1.12); } }
+  .card .prizes { background: #fdf1dc; border-radius: 14px; padding: 10px 12px; font-weight: 700; font-size: 17px; }
+  .prizes small { font-weight: 400; font-size: 14px; }
+  .wonlist .raffle { color: #b06a00; font-weight: 700; }
+  @media (max-height: 680px) { #end .card > img { display: none; } #end .card { padding: 12px 14px; } #end .card h1 { font-size: 22px; margin: 0; } #end .card p { font-size: 14px; line-height: 1.35; } .pickbar { display: none; } }
+  #start .card, #lead .card { max-height: 94dvh; overflow: auto; box-sizing: border-box; padding: 20px; touch-action: pan-y; }
+  /* כפתור צד: בחירת מתנות בלי לשחק */
+  #skipBtn { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 6; margin: 0; padding: 14px 18px; border-radius: 18px 0 0 18px; background: #ffd24a; color: #5a2c00; box-shadow: 0 4px 0 #d19a00, 0 6px 18px rgba(0,0,0,.28); font-size: 18px; font-weight: 800; line-height: 1.3; display: flex; align-items: center; gap: 10px; }
+  #skipBtn .ico { font-size: 30px; }
+  #skipBtn:active { transform: translateY(calc(-50% + 3px)); box-shadow: 0 1px 0 #d19a00; }
+  @media (max-width: 760px) {
+    #skipBtn { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); transform: none; padding: 9px 14px; font-size: 16px; line-height: 1.25; gap: 8px; }
+    #skipBtn .ico { font-size: 24px; }
+    #skipBtn:active { transform: translateY(3px); }
+    #start .card { max-height: calc(100dvh - 156px); }
+    #start button { position: sticky; bottom: 0; }
+  }
+  /* טלפון קטן: כרטיס פתיחה צפוף יותר, כדי שגם "מתחילים!" וגם כפתור הצד ייראו בלי גלילה */
+  @media (max-width: 760px) and (max-height: 740px) {
+    #start .card { padding: 12px 16px; }
+    #start .card > img { width: 76px; }
+    #start .card h1 { font-size: 23px; margin: 0 0 4px; }
+    #start .card p { font-size: 16px; line-height: 1.35; margin: 5px 0; }
+    #start .card .prizes { padding: 6px 10px; }
+    #start button { margin-top: 6px; padding: 11px 36px; font-size: 20px; }
+  }
+  /* טלפון לרוחב: הכפתור בצד, לא למטה */
+  @media (max-width: 960px) and (max-height: 480px) {
+    #skipBtn { top: 50%; bottom: auto; transform: translateY(-50%); }
+    #start .card { max-height: 94dvh; }
+    #start .card > img { display: none; }
+  }
+  #doneBtn { position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; z-index: 5; margin: 0; padding: 9px 16px; font-size: 16px; }
+  #toast { position: fixed; top: 45%; left: 0; right: 0; text-align: center; font-size: clamp(28px, 9vw, 46px); font-weight: 900; color: #ffe08a; text-shadow: 0 2px 14px #7a3d00, 0 0 4px #5a2c00; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  #toast.show { opacity: 1; }
+  @media (max-width: 480px) { #hud { left: auto; right: 10px; transform: none; padding: 6px 2px; } #hud .stat { padding: 0 8px; min-width: 40px; } #menorah { margin: 0 4px; } }
+  #lead label { display: block; text-align: right; font-size: 15px; font-weight: 700; margin-top: 10px; }
+  #lead input:not([type=checkbox]) { width: 100%; box-sizing: border-box; font: inherit; font-size: 18px; padding: 11px 12px; margin-top: 4px; border: 2px solid #e5d3b3; border-radius: 12px; user-select: text; -webkit-user-select: text; touch-action: auto; }
+  #lead .consent { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; line-height: 1.4; }
+  #lead .consent input { width: 22px; height: 22px; flex: none; }
+  #lead button[disabled] { opacity: .5; }
+  #lead .secondary { display: block; margin: 6px auto 0; background: none; color: #8a5a2b; box-shadow: none; font-size: 16px; padding: 6px; text-decoration: underline; }
+  #leadErr { color: #c0392b; font-size: 15px; min-height: 20px; margin: 8px 0 0; }
+  #muteBtn { position: fixed; top: 10px; left: 10px; z-index: 20; margin: 0; width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 22px; line-height: 46px; background: rgba(12, 70, 78, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+  #muteBtn:active { transform: scale(.92); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="sign" class="out-right"><div class="content"><div class="float"><div class="logo" id="signLogo"></div><div class="name" id="signName"></div><div class="gift" id="signGift"></div></div></div><div class="won">🎉 זכית!</div></div>
+<div id="hud">
+  <div class="stat"><span class="lbl">נתפסו</span><span class="num" id="hCaught">0</span></div>
+  <svg id="menorah" viewBox="0 0 104 42" role="img" aria-label="חנוכייה"></svg>
+  <div class="stat"><span class="lbl">נשארו</span><span class="num" id="hLeft">0</span></div>
+</div>
+
+<div class="overlay" id="start">
+  <div class="card">
+    <img src="assets/donut-normal.png" alt="">
+    <h1>מתנות נופלות מהשמיים!</h1>
+    <p><span id="bizCount"></span> עסקים שולחים לכם הפתעה מהענן.<br>כמה תתפסו?</p>
+    <p class="prizes">🏆 חלוק בשווי 700 ₪<br><small>כל הנרשמים משתתפים בהגרלה</small><br>🏆 ארוחה בשווי 1,500 ₪<br><small>להשתתפות: תפסו או סמנו את אגוזים</small></p>
+    <p>מזיזים את הרפסודה, והסביבון יורה.<br>כל 4 מתנות מדליקות עוד נר! 🕎</p>
+    <button id="startBtn">מתחילים!</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="end">
+  <div class="card">
+    <img src="assets/donut-pleased.png" alt="">
+    <h1 id="endTitle">כל הכבוד!</h1>
+    <p id="endText"></p>
+    <ul class="wonlist" id="wonList"></ul>
+    <div class="pickbar"><span id="pickCount"></span></div>
+    <button id="confirmBtn"></button>
+    <button id="againBtn" class="secondary">לשחק שוב</button>
+  </div>
+</div>
+
+<form class="overlay hidden" id="lead">
+  <div class="card">
+    <h1 id="leadTitle"></h1>
+    <div id="leadForm">
+      <label>שם<input id="leadName" autocomplete="name" maxlength="80" required></label>
+      <label>מייל<input id="leadEmail" type="email" dir="ltr" autocomplete="email" maxlength="200" required></label>
+      <label class="consent"><input id="leadConsent" type="checkbox" required><span>אני מאשר/ת להשתתף בהגרלות, להעביר את פרטיי לעסקים שבחרתי <b>ול"כיוון – פערי אויש", שמעניק את החלוק להגרלה</b>, ולקבל מהם ומיריד המתנות מתנות, עדכונים ודיוור. אפשר להסיר בכל עת.</span></label>
+      <p id="leadErr" role="alert"></p>
+      <button id="leadSend" type="submit">שלחו לי!</button>
+      <button id="leadBack" type="button" class="secondary">חזרה לבחירה</button>
+    </div>
+    <div id="leadDone" class="hidden">
+      <p id="leadDoneText"></p>
+      <button id="leadAgain" type="button">לשחק שוב</button>
+    </div>
+  </div>
+</form>
+
+<button id="doneBtn" class="hidden" type="button">סיימתי, למתנות שלי 🎁</button>
+<button id="skipBtn" type="button" dir="rtl"><span class="ico" aria-hidden="true">🎁</span><span>רוצה לבחור מתנות<br>בלי לשחק :)</span></button>
+<div id="toast" aria-live="polite"></div>
+<button id="muteBtn" type="button">🔊</button>
+
+<script src="sound.js?v=3"></script>
+<script src="businesses.js?v=4"></script>
+<script>
+(() => {
+  // ---------- הגדרות ----------
+  const FIRE_EVERY = 0.32;      // שניות בין יריות
+  const GAP_AFTER = 0.45;       // כמה זמן העסק עוד מוצג אחרי שהמתנה נתפסה או נפלה
+  const GAP_INTRO = 0.55;       // כמה זמן העסק החדש מוצג לפני שהמתנה שלו מופיעה (ביחד – שנייה)
+  const GAP_LAST = 1.3;         // אחרי המתנה האחרונה מחכים שתנחת לפני מסך הסיום
+  const FLY_TIME = 0.5;         // זמן המעוף של מתנה שנתפסה אל הרפסודה
+  const CALM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; // בלי רעידת מסך
+  // סוג הענן: knit (סרוג), wool1 / wool2 (צמר אוורירי). אפשר גם לבחור בכתובת: index.html?cloud=wool1
+  const PER_CANDLE = 4;         // כמה מתנות מדליקות נר (36 מתנות = שמש + 8 נרות)
+  const DONE_AFTER = 12;        // אחרי כמה מתנות מופיע "סיימתי"
+  const PARAMS = new URLSearchParams(location.search);
+  const CLOUD = ['knit', 'wool1', 'wool2'].includes(PARAMS.get('cloud')) ? PARAMS.get('cloud') : 'wool1';
+  const BUSINESSES = (window.BUSINESSES || []).filter(b => b && b.name);
+
+  // הבעות הסופגנייה: כשקבצי ההבעות יגיעו, מוסיפים אותם כאן (למשל shocked: 'assets/donut-shocked.png')
+  const FACES = {
+    normal: 'assets/donut-normal.png', pleased: 'assets/donut-pleased.png',
+    shocked: 'assets/donut-shocked.png', blink: 'assets/donut-blink.png',
+  };
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  // ---------- טעינת תמונות ----------
+  const srcs = {
+    raft: 'assets/raft.png', dreidel: 'assets/dreidel.png', latke: 'assets/latke.png', sea: 'assets/sea.jpg', cloudSmall: `assets/cloud-${CLOUD}-small.png`,
+    gift1: 'assets/gift1.png', gift2: 'assets/gift2.png', gift3: 'assets/gift3.png', gift4: 'assets/gift4.png',
+  };
+  for (const [k, v] of Object.entries(FACES)) srcs['face_' + k] = v;
+  BUSINESSES.forEach((b, i) => {
+    if (b.logo) srcs['logo' + i] = b.logo;
+    if (b.icon) srcs['icon' + i] = b.icon; // האייקון הסרוג של המתנה
+  });
+  const img = {};
+  const loaded = Promise.all(Object.entries(srcs).map(([k, s]) => new Promise(res => {
+    const i = new Image(); i.onload = res; i.onerror = res; i.src = s; img[k] = i;
+  })));
+
+  // ---------- מידות ----------
+  let W, H, DPR, U, seaTop;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    U = Math.min(W, H * 0.62) / 100;          // יחידת גודל יחסית
+    seaTop = H - Math.max(90, H * 0.17);
+    buildSky();
+  }
+
+  // ---------- שמיים ----------
+  // שכבת רקע קבועה (צבע, אור שמש, אובך באופק) נבנית פעם אחת לכל גודל מסך
+  const skyCanvas = document.createElement('canvas');
+  function buildSky() {
+    skyCanvas.width = W * DPR; skyCanvas.height = H * DPR;
+    const c = skyCanvas.getContext('2d');
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const g = c.createLinearGradient(0, 0, 0, seaTop);
+    g.addColorStop(0, '#16767e');
+    g.addColorStop(0.45, '#2e9fa2');
+    g.addColorStop(0.85, '#7ccfc6');
+    g.addColorStop(1, '#bfe9dc');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // אור שמש רך
+    const sx = W * 0.8, sy = H * 0.13, sr = Math.max(W, H) * 0.55;
+    const sun = c.createRadialGradient(sx, sy, 0, sx, sy, sr);
+    sun.addColorStop(0, 'rgba(255,246,205,.75)');
+    sun.addColorStop(0.08, 'rgba(255,240,190,.45)');
+    sun.addColorStop(0.35, 'rgba(255,230,170,.12)');
+    sun.addColorStop(1, 'rgba(255,230,170,0)');
+    c.fillStyle = sun; c.fillRect(0, 0, W, H);
+    // אובך חמים באופק
+    const hz = c.createLinearGradient(0, seaTop - H * 0.12, 0, seaTop);
+    hz.addColorStop(0, 'rgba(255,240,215,0)');
+    hz.addColorStop(1, 'rgba(255,240,215,.35)');
+    c.fillStyle = hz; c.fillRect(0, seaTop - H * 0.12, W, H * 0.12);
+    makeClouds();
+    // הענן של העסק: ענן סרוג (תמונה מפריפיק)
+    const signEl = document.getElementById('sign');
+    signEl.style.backgroundImage = `url(assets/cloud-${CLOUD}.png)`;
+    signEl.style.aspectRatio = CLOUD === 'knit' ? '1.93' : '1.8';
+  }
+
+  // עננים רכים: כמה צורות שמצוירות מראש ונעות לאט בשלוש שכבות עומק
+  let cloudSprites = [], clouds = [];
+  function cloudSprite(w, seed, ratio) {
+    const big = !!ratio;
+    const h = big ? w / ratio : w * 0.85, cv = document.createElement('canvas');
+    cv.width = w * DPR; cv.height = h * DPR;
+    const c = cv.getContext('2d'); c.scale(DPR, DPR);
+    let r = seed; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+    const puffs = [];
+    if (big) {
+      // ענן רחב ושמנמן שיש בו מקום לטקסט
+      const n = 7;
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1);
+        const pr = h * (0.2 + 0.17 * Math.sin(t * Math.PI) + rnd() * 0.03);
+        puffs.push([w * (0.13 + t * 0.74), h * 0.42 - Math.sin(t * Math.PI) * h * 0.06, pr]);
+      }
+      for (let i = 0; i < 6; i++) puffs.push([w * (0.18 + i * 0.128), h * 0.66, h * (0.19 + rnd() * 0.04)]);
+      puffs.push([w * 0.5, h * 0.5, h * 0.36]);
+    } else {
+      const n = 5 + Math.floor(rnd() * 3);
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const pr = w * (0.13 + 0.1 * Math.sin(t * Math.PI) + rnd() * 0.04);
+        puffs.push([w * (0.12 + t * 0.76), h * 0.78 - pr * (0.55 + rnd() * 0.25), pr]);
+      }
+    }
+    // צל תחתון עדין
+    c.fillStyle = 'rgba(40,120,130,.18)';
+    for (const [x, y, pr] of puffs) { c.beginPath(); c.arc(x, y + pr * 0.18, pr, 0, Math.PI * 2); c.fill(); }
+    // גוף הענן – צורה אחת רציפה, בלי קווי תפר בין העיגולים
+    const body = document.createElement('canvas');
+    body.width = cv.width; body.height = cv.height;
+    const b = body.getContext('2d'); b.scale(DPR, DPR);
+    b.fillStyle = '#fff'; b.beginPath();
+    for (const [x, y, pr] of puffs) { b.moveTo(x + pr, y); b.arc(x, y, pr, 0, Math.PI * 2); }
+    b.fill();
+    b.globalCompositeOperation = 'source-atop';
+    const shade = b.createLinearGradient(0, 0, 0, h);
+    shade.addColorStop(0, '#ffffff'); shade.addColorStop(big ? 0.7 : 0.55, '#f7fcfb'); shade.addColorStop(1, '#cfe9e6');
+    b.fillStyle = shade; b.fillRect(0, 0, w, h);
+    c.drawImage(body, 0, 0, w, h);
+    return cv;
+  }
+  function makeClouds() {
+    const base = Math.min(W, 700);
+    cloudSprites = [0, 1, 2].map(i => cloudSprite(base * 0.42, 17 + i * 101));
+    const layers = [
+      { n: 2, scale: 0.55, alpha: 0.7, speed: 6,  yMin: 0.08, yMax: 0.3 },
+      { n: 2, scale: 0.8,  alpha: 0.85, speed: 11, yMin: 0.18, yMax: 0.45 },
+      { n: 1, scale: 1.1,  alpha: 0.95, speed: 18, yMin: 0.3,  yMax: 0.55 },
+    ];
+    clouds = [];
+    layers.forEach(L => {
+      for (let i = 0; i < L.n; i++) clouds.push({
+        ...L, sprite: cloudSprites[clouds.length % 3],
+        x: Math.random() * W, y: seaTop * (L.yMin + Math.random() * (L.yMax - L.yMin)),
+      });
+    });
+  }
+
+  // נצנצים זהובים קטנים – אווירת חנוכה
+  const sparkles = Array.from({ length: 14 }, () => ({ x: Math.random(), y: Math.random() * 0.6, p: Math.random() * 6.28, s: 0.6 + Math.random() }));
+
+  function drawSky(time, dt) {
+    ctx.drawImage(skyCanvas, 0, 0, W, H);
+    for (const sp of sparkles) {
+      const a = Math.max(0, Math.sin(time * 1.3 * sp.s + sp.p));
+      if (a < 0.05) continue;
+      const x = sp.x * W, y = sp.y * seaTop, r = 1.6 * sp.s + a * 2;
+      ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#fff4c4';
+      ctx.beginPath();
+      ctx.moveTo(x, y - r * 2); ctx.quadraticCurveTo(x, y, x + r * 2, y);
+      ctx.quadraticCurveTo(x, y, x, y + r * 2); ctx.quadraticCurveTo(x, y, x - r * 2, y);
+      ctx.quadraticCurveTo(x, y, x, y - r * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const cl of clouds) {
+      // עננים סרוגים קטנים ברקע; אם התמונה לא נטענה – עננים מצוירים
+      const knit = img.cloudSmall && img.cloudSmall.naturalWidth ? img.cloudSmall : null;
+      const w = knit ? Math.min(W, 700) * 0.36 * cl.scale : cl.sprite.width / DPR * cl.scale;
+      const h = knit ? w * knit.naturalHeight / knit.naturalWidth : cl.sprite.height / DPR * cl.scale;
+      cl.x -= cl.speed * dt;
+      if (cl.x < -w) { cl.x = W + Math.random() * W * 0.3; }
+      ctx.globalAlpha = cl.alpha;
+      ctx.drawImage(knit || cl.sprite, cl.x, cl.y, w, h);
+    }
+    ctx.globalAlpha = 1;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------- מצב המשחק ----------
+  const player = { x: 0, target: 0, bob: 0, shake: 0, hop: 0, face: 'normal', faceT: 0 };
+  let blinkT = 3, gifts = [], shots = [], effects = [], fireT = 0, running = false;
+  let queue = [], current = null, caught = 0, missed = 0, wonList = [], phase = 'next', phaseT = 0, combo = 0, lastDropX = -1e9, quake = 0;
+
+  // ---------- חנוכייה ----------
+  let litShown = 0, nightT = 0, night = 0, toastT = 0, fwT = 0;
+  const candlesLit = () => Math.min(9, Math.floor(caught / PER_CANDLE));
+  const stars = Array.from({ length: 45 }, () => ({ x: Math.random(), y: Math.random(), p: Math.random() * 6.28 }));
+  // השמש ראשון, ואחריו הנרות מימין לשמאל
+  const ORDER = [4, 8, 7, 6, 5, 3, 2, 1, 0];
+  $('menorah').innerHTML = Array.from({ length: 9 }, (_, i) => {
+    const x = 8 + i * 11, y = i === 4 ? 12 : 18;
+    return `<g data-i="${i}"><rect x="${x - 2}" y="${y}" width="4" height="${36 - y}" rx="1.5" fill="${i === 4 ? '#ffd86b' : '#fff3d6'}"/><path class="flame" d="M${x} ${y - 11}c5 6 4 10 0 10s-5-4 0-10z" fill="#ff9f1c"/></g>`;
+  }).join('') + '<rect x="3" y="35" width="98" height="4" rx="2" fill="#e0a800"/>';
+  function paintMenorah() {
+    const n = candlesLit();
+    ORDER.forEach((pos, k) => $('menorah').querySelector(`[data-i="${pos}"]`).classList.toggle('on', k < n));
+    if (n > litShown) {
+      litShown = n;
+      const NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שביעי', 'שמיני'];
+      $('toast').textContent = n === 1 ? '🕯️ השמש דולק!' : n === 9 ? '🕎 כל הנרות דולקים!' : `🕯️ נר ${NAMES[n - 2]} דולק!`;
+      $('toast').className = 'show'; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').className = ''; }, 1300);
+      for (let k = 0; k < 3; k++) burst(W * (0.25 + k * 0.25), H * 0.45, '#ffd54f', '');
+      Sound.success(6);
+    }
+    nightT = n / 9;
+  }
+  function drawNight(time, dt) {
+    night += (nightT - night) * Math.min(1, dt * 1.5);
+    if (night < 0.01) return;
+    ctx.fillStyle = `rgba(13, 20, 66, ${night * 0.72})`; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff6d0';
+    for (const s of stars) {
+      ctx.globalAlpha = night * (0.45 + 0.4 * Math.sin(time * 2 + s.p));
+      ctx.beginPath(); ctx.arc(s.x * W, s.y * seaTop, 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function reset() {
+    player.x = player.target = W / 2;
+    gifts = []; shots = []; effects = []; fireT = 0;
+    queue = BUSINESSES.map((b, i) => ({ ...b, i })).sort(() => Math.random() - 0.5);
+    current = null; caught = 0; missed = 0; wonList = []; combo = 0; quake = 0;
+    phase = 'next'; phaseT = 0.3;
+    litShown = 0; clearTimeout(toastT); $('toast').className = '';
+    updateHud();
+  }
+
+  // ---------- הענן של העסק ----------
+  const sign = $('sign');
+  function fillLogo(el, b) {
+    const li = img['logo' + b.i];
+    if (li && li.naturalWidth) { el.innerHTML = ''; const im = new Image(); im.src = b.logo; el.append(im); el.style.background = '#fff'; }
+    else { el.textContent = b.name.trim()[0] || '★'; el.style.background = b.color || '#e8573f'; }
+  }
+  // הענן נכנס פעם אחת בתחילת המשחק ונשאר במקום; בין עסק לעסק מתחלף רק הכיתוב
+  function fillSign(b) {
+    fillLogo($('signLogo'), b);
+    $('signName').textContent = b.name;
+    $('signGift').textContent = (b.raffle ? '🏆 ' : '🎁 ') + b.gift;
+  }
+  function showSign(b) {
+    if (sign.classList.contains('out-right')) {
+      fillSign(b);
+      void sign.offsetWidth;
+      sign.className = '';
+      return;
+    }
+    sign.className = 'swap';
+    clearTimeout(sign._t);
+    sign._t = setTimeout(() => { fillSign(b); sign.className = ''; }, 320);
+  }
+  function hideSign(won) {
+    if (won) sign.classList.add('got');
+  }
+  function signBottom() {
+    const r = sign.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height * 0.8, w: r.width };
+  }
+
+  function setFace(face, ms) {
+    if (!img['face_' + face]) return;   // ההבעה עוד לא קיימת – נשארים עם הרגילה
+    player.face = face; player.faceT = ms / 1000;
+  }
+
+  // ---------- שליטה ----------
+  const keys = {};
+  window.addEventListener('keydown', e => { keys[e.key] = true; });
+  window.addEventListener('keyup', e => { keys[e.key] = false; });
+  // הסביבון (ולא מרכז הרפסודה) עומד מתחת לאצבע – כך מכוונים ישר למתנה, גם בקצוות
+  function pointer(e) { if (running) player.target = e.clientX - geometry().raftW * DREIDEL_OFFSET; }
+  canvas.addEventListener('pointerdown', pointer);
+  canvas.addEventListener('pointermove', e => { if (e.pressure > 0 || e.pointerType === 'mouse') pointer(e); });
+
+  // ---------- יצירת עצמים ----------
+  // המתנה של העסק הנוכחי מופיעה בנקודה אקראית ברוחב השמיים, רחוק מהרפסודה, וצריך לרדוף אחריה
+  function dropGift(b) {
+    const size = 17 * U;
+    const sb = signBottom();
+    const progress = (caught + missed) / Math.max(1, BUSINESSES.length);
+    const minX = size * 0.7, maxX = W - size * 0.7, span = maxX - minX;
+    // מקום אקראי בכל רוחב השמיים: רחוק מהמתנה הקודמת ולא ממש מעל הסביבון
+    const aim = player.x + geometry().raftW * DREIDEL_OFFSET;
+    // מגרילים עד שיוצא מקום "טוב מספיק" (לא את הרחוק ביותר – כדי שלא יהיה צפוי)
+    let x = minX + Math.random() * span, bestScore = -1;
+    for (let k = 0; k < 20; k++) {
+      const cx = minX + Math.random() * span;
+      const score = Math.min(Math.abs(cx - lastDropX) / 0.22, Math.abs(cx - aim) / 0.15) / span;
+      if (score > bestScore) { bestScore = score; x = cx; }
+      if (score >= 1) break;
+    }
+    lastDropX = x;
+    const y = sb.y - size * 0.3;
+    // ככל שהמשחק מתקדם – יותר מתנות נסחפות הצידה, ומהר יותר
+    const drifts = caught + missed >= 3 && Math.random() < 0.3 + progress * 0.5;
+    const vx = drifts ? (Math.random() < 0.5 ? -1 : 1) * W * (0.05 + progress * 0.13) : 0;
+    burst(x, y, '#ffffff', '');
+    gifts.push({
+      b, size, x, y,
+      vy: H * (0.13 + progress * 0.1),
+      vx,
+      sway: Math.random() * Math.PI * 2,
+      rot: (Math.random() - .5) * .3,
+      // האייקון של העסק; אם אין (או שלא נטען) – קופסת מתנה רגילה
+      kind: img['icon' + b.i] && img['icon' + b.i].naturalWidth ? 'icon' + b.i : 'gift' + (1 + (b.i % 4)),
+      appear: 0,
+    });
+  }
+
+  const DREIDEL_OFFSET = 0.24; // מיקום הסביבון ביחס למרכז הרפסודה (חלק מרוחב הרפסודה)
+
+  function geometry() {
+    const raftW = 56 * U, raftH = raftW * 111 / 600;
+    const raftY = seaTop - raftH * 0.35 + Math.sin(player.bob) * 3;
+    const donutW = 27 * U, donutH = donutW * 286 / 300;
+    const dreidelH = 21 * U, dreidelW = dreidelH * 150 / 220;
+    return { raftW, raftH, raftY, donutW, donutH, dreidelW, dreidelH };
+  }
+
+  function fire() {
+    const g = geometry();
+    const dx = player.x + g.raftW * DREIDEL_OFFSET;
+    shots.push({ x: dx, y: g.raftY - g.dreidelH * 0.95, r: 2.2 * U, vy: -H * 1.1 });
+    Sound.shoot();
+  }
+
+  // ---------- לולאה ----------
+  let last = 0;
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
+    if (running) update(dt);
+    else {
+      updateEffects(dt);
+      // זיקוקים במסך הסיום, לפי מספר הנרות שהודלקו
+      if (candlesLit() && !$('end').classList.contains('hidden') && (fwT -= dt) <= 0) {
+        fwT = 1.4 - candlesLit() * 0.12;
+        burst(W * Math.random(), H * Math.random() * 0.7, '#ffd54f', '');
+      }
+    }
+    draw(t / 1000, dt);
+    requestAnimationFrame(frame);
+  }
+
+  function update(dt) {
+    // רצף העסקים: ענן נכנס, המתנה נופלת, נתפסה או פוספסה, ואז העסק הבא
+    if (phaseT > 0) phaseT -= dt;
+    if (phase === 'next' && phaseT <= 0) {
+      current = queue.shift();
+      if (!current) { endGame(); return; }
+      const first = sign.classList.contains('out-right');
+      showSign(current); phase = 'intro'; phaseT = first ? 1 : GAP_INTRO; updateHud();
+    } else if (phase === 'intro' && phaseT <= 0) {
+      dropGift(current); phase = 'falling';
+      Sound.drop(); Sound.setIntensity((caught + missed) / Math.max(1, BUSINESSES.length));
+    }
+
+    // תנועה
+    const kdir = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
+    if (kdir) player.target = player.x + kdir * W;
+    const g = geometry();
+    // הרפסודה יכולה לצאת חלקית מהמסך, כדי שהסביבון יגיע עד הקצה ויוכל לירות על מתנות בשוליים
+    const edge = 3 * U, off = g.raftW * DREIDEL_OFFSET;
+    const minX = edge - off, maxX = W - edge - off;
+    player.target = Math.max(minX, Math.min(maxX, player.target));
+    const maxSpeed = W * 1.1 * dt;
+    const d = player.target - player.x;
+    player.x += Math.max(-maxSpeed, Math.min(maxSpeed, d * Math.min(1, dt * 10)));
+    player.bob += dt * 2.2;
+    player.shake = Math.max(0, player.shake - dt);
+    player.hop = Math.max(0, player.hop - dt);
+    if (player.faceT > 0 && (player.faceT -= dt) <= 0) player.face = 'normal';
+    // מצמוץ אקראי כשהסופגנייה רגועה
+    if ((blinkT -= dt) <= 0) { if (player.face === 'normal') setFace('blink', 150); blinkT = 2.5 + Math.random() * 2.5; }
+
+    // יריות
+    fireT -= dt;
+    if (fireT <= 0) { fire(); fireT = FIRE_EVERY; }
+    for (const s of shots) s.y += s.vy * dt;
+    shots = shots.filter(s => s.y > -20 && !s.dead);
+
+    // המתנה
+    for (const m of gifts) {
+      m.appear = Math.min(1, m.appear + dt * 3);
+      m.y += m.vy * dt;
+      m.x += m.vx * dt;
+      if (m.x < m.size / 2 || m.x > W - m.size / 2) { m.vx *= -1; m.x = Math.max(m.size / 2, Math.min(W - m.size / 2, m.x)); }
+      m.sway += dt * 1.8;
+      for (const s of shots) {
+        if (!s.dead && Math.abs(s.x - (m.x + Math.sin(m.sway) * 8)) < m.size * 0.55 && Math.abs(s.y - m.y) < m.size * 0.55) {
+          s.dead = true; m.dead = true;
+          caught++; wonList.push(m.b); combo++;
+          // רצף תפיסות: הצליל עולה והמספר מוצג
+          const hx = m.x + Math.sin(m.sway) * 8;
+          effects.push({ type: 'fly', x0: hx, y0: m.y, x: hx, y: m.y, size: m.size, rot0: m.rot, b: m.b, kind: m.kind, t: 0, life: FLY_TIME, trailT: 0 });
+          burst(hx, m.y, '#ffd54f', combo >= 2 ? `🔥 x${combo}` : '🎁');
+          Sound.success(combo);
+          setFace('pleased', 1200); quake = 0.14;
+          hideSign(true); phase = 'next'; phaseT = queue.length ? GAP_AFTER : GAP_LAST; updateHud();
+          break;
+        }
+      }
+      if (!m.dead && m.y - m.size * 0.3 > seaTop + 10) {
+        m.dead = true; missed++; combo = 0;
+        Sound.fail();
+        splash(m.x); player.shake = 0.35; setFace('shocked', 800);
+        hideSign(false); phase = 'next'; phaseT = queue.length ? GAP_AFTER : GAP_LAST; updateHud();
+      }
+    }
+    gifts = gifts.filter(m => !m.dead);
+    updateEffects(dt);
+  }
+
+  // ---------- אפקטים ----------
+  function updateEffects(dt) {
+    quake = Math.max(0, quake - dt);
+    for (const e of [...effects]) {
+      e.t += dt;
+      if (e.type !== 'fly') continue;
+      // קשת אל ידי הסופגנייה – היעד זז יחד עם הרפסודה
+      const g = geometry(), p = Math.min(1, e.t / e.life), k = p * p * (3 - 2 * p);
+      const tx = player.x + g.raftW * 0.06, ty = g.raftY - g.donutH * 0.3;
+      e.x = e.x0 + (tx - e.x0) * k;
+      e.y = e.y0 + (ty - e.y0) * k - Math.sin(p * Math.PI) * 14 * U;
+      if ((e.trailT -= dt) <= 0) {
+        e.trailT = 0.03;
+        effects.push({ type: 'spark', x: e.x + (Math.random() - .5) * e.size * .5, y: e.y + (Math.random() - .5) * e.size * .5, r: (0.8 + Math.random() * 1.2) * U, t: 0, life: 0.5 });
+      }
+      if (p >= 1) landGift(tx, ty);
+    }
+    effects = effects.filter(e => e.t < e.life);
+  }
+  // נחיתה: מטבעות קופצים, נצנוץ, קפיצה של הסופגנייה ורעידה קלה
+  function landGift(x, y) {
+    const coins = Array.from({ length: 12 }, () => ({ vx: (Math.random() - .5) * 95 * U, vy: -(45 + Math.random() * 60) * U, p: Math.random() * 6.28, r: (1.3 + Math.random() * 0.8) * U }));
+    effects.push({ type: 'coins', x, y, coins, t: 0, life: 0.9 });
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2, d = (9 + Math.random() * 7) * U;
+      effects.push({ type: 'spark', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * .7, r: (1.2 + Math.random() * 1.6) * U, t: 0, life: 0.55 });
+    }
+    player.hop = 0.35; quake = 0.22;
+    if (running) Sound.land();
+  }
+
+  function burst(x, y, color, text) {
+    const parts = [];
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, v = (60 + Math.random() * 160);
+      parts.push({ vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: ['#ffd54f', '#e74c3c', '#3498db', '#ffffff', color][i % 5] });
+    }
+    effects.push({ type: 'burst', x, y, parts, t: 0, life: 0.7, text });
+  }
+  function splash(x) { effects.push({ type: 'splash', x, y: seaTop + 14, t: 0, life: 0.6 }); }
+
+  // ---------- ציור ----------
+  function drawImg(im, x, y, w, h, rot = 0) {
+    if (!im || !im.naturalWidth) return;
+    ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
+    ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+  }
+
+  function draw(time, dt) {
+    ctx.save();
+    if (quake > 0 && !CALM) { // רעידה קלה; הגדלה זעירה כדי שלא ייחשפו שוליים
+      const mag = Math.min(1, quake / 0.22) * 0.9 * U, z = 1 + 2 * mag / Math.min(W, H);
+      ctx.translate(W / 2 + Math.sin(time * 75) * mag, H / 2 + Math.cos(time * 91) * mag);
+      ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
+    }
+    drawSky(time, dt);
+    drawNight(time, dt);
+
+    // מתנות
+    for (const m of gifts) {
+      const gx = m.x + Math.sin(m.sway) * 8, sz = m.size * (0.4 + 0.6 * m.appear);
+      if (m.b.raffle) { // מתנת זהב – הגרלה
+        const R = sz * (0.85 + 0.08 * Math.sin(time * 6)), gl = ctx.createRadialGradient(gx, m.y, sz * 0.15, gx, m.y, R);
+        gl.addColorStop(0, 'rgba(255, 224, 110, .95)'); gl.addColorStop(0.55, 'rgba(255, 190, 40, .5)'); gl.addColorStop(1, 'rgba(255, 190, 40, 0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(gx, m.y, R, 0, Math.PI * 2); ctx.fill();
+      }
+      drawImg(img[m.kind], gx, m.y, sz, sz, m.rot + Math.sin(m.sway) * 0.08);
+      // תג קטן עם הלוגו של העסק
+      const r = sz * 0.2, bx = gx + sz * 0.36, by = m.y - sz * 0.36;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 6;
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      const li = img['logo' + m.b.i];
+      if (li && li.naturalWidth) {
+        ctx.beginPath(); ctx.arc(bx, by, r * 0.9, 0, Math.PI * 2); ctx.clip();
+        const k = Math.min(r * 1.8 / li.naturalWidth, r * 1.8 / li.naturalHeight);
+        ctx.drawImage(li, bx - li.naturalWidth * k / 2, by - li.naturalHeight * k / 2, li.naturalWidth * k, li.naturalHeight * k);
+      } else {
+        ctx.fillStyle = m.b.color || '#e8573f'; ctx.beginPath(); ctx.arc(bx, by, r * 0.86, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = `800 ${r * 1.1}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(m.b.name.trim()[0] || '★', bx, by + r * 0.05);
+      }
+      ctx.restore();
+    }
+
+    // ים
+    if (img.sea.naturalWidth) {
+      const sh = H - seaTop + 4;
+      const tw = sh * img.sea.naturalWidth / img.sea.naturalHeight;
+      const off = (time * 12) % (tw * 2);
+      // אריחים הפוכים לסירוגין כדי שלא ייראה תפר
+      let n = 0;
+      for (let x = -off - tw; x < W; x += tw, n++) {
+        if (n % 2) { ctx.save(); ctx.translate(x + tw, 0); ctx.scale(-1, 1); ctx.drawImage(img.sea, 0, seaTop - 4, tw + 1, sh); ctx.restore(); }
+        else ctx.drawImage(img.sea, x, seaTop - 4, tw + 1, sh);
+      }
+    } else { ctx.fillStyle = '#1b7a80'; ctx.fillRect(0, seaTop, W, H - seaTop); }
+
+    // רפסודה, סופגנייה וסביבון
+    const g = geometry();
+    const shakeX = player.shake > 0 ? Math.sin(player.shake * 60) * 5 : 0;
+    const hopY = player.hop > 0 ? -Math.sin(player.hop / 0.35 * Math.PI) * 10 : 0;
+    const px = player.x + shakeX;
+    const faceImg = img['face_' + player.face] || img.face_normal;
+    drawImg(faceImg, px - g.raftW * 0.17, g.raftY - g.donutH * 0.42 + hopY, g.donutW, g.donutH, Math.sin(player.bob) * 0.04);
+    const spin = running ? Math.sin(time * 18) * 0.12 : 0;
+    drawImg(img.dreidel, px + g.raftW * DREIDEL_OFFSET, g.raftY - g.dreidelH * 0.4, g.dreidelW, g.dreidelH, spin);
+    drawImg(img.raft, px, g.raftY + g.raftH * 0.15, g.raftW, g.raftH, Math.sin(player.bob) * 0.02);
+
+    // יריות – מטבעות זהב
+    for (const s of shots) {
+      const gr = ctx.createRadialGradient(s.x - s.r / 3, s.y - s.r / 3, 1, s.x, s.y, s.r);
+      gr.addColorStop(0, '#fff6c2'); gr.addColorStop(1, '#e0a800');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // אפקטים
+    for (const e of effects) {
+      const p = e.t / e.life;
+      if (e.type === 'burst') {
+        for (const q of e.parts) {
+          ctx.fillStyle = q.c; ctx.globalAlpha = 1 - p;
+          ctx.fillRect(e.x + q.vx * e.t, e.y + q.vy * e.t + 120 * e.t * e.t, 6, 6);
+        }
+        ctx.globalAlpha = 1 - p; ctx.fillStyle = '#fff'; ctx.font = `800 ${6 * U}px Arial`; ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 4;
+        ctx.strokeText(e.text, e.x, e.y - p * 40); ctx.fillText(e.text, e.x, e.y - p * 40);
+        ctx.globalAlpha = 1;
+      } else if (e.type === 'fly') {
+        const sz = e.size * (1 - 0.45 * p * p), gl = ctx.createRadialGradient(e.x, e.y, sz * .1, e.x, e.y, sz * .85);
+        gl.addColorStop(0, 'rgba(255,236,160,.85)'); gl.addColorStop(1, 'rgba(255,210,80,0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(e.x, e.y, sz * .85, 0, Math.PI * 2); ctx.fill();
+        // ריצוד קצר ברגע הפגיעה
+        const pop = 1 + 0.25 * Math.max(0, 1 - e.t / 0.15);
+        drawImg(img[e.kind], e.x, e.y, sz * pop, sz * pop, e.rot0 + Math.sin(p * Math.PI) * 0.35);
+      } else if (e.type === 'spark') {
+        const r = e.r * Math.sin(p * Math.PI), x = e.x, y = e.y;
+        ctx.globalAlpha = 1 - p * .6; ctx.fillStyle = '#fff3b8';
+        ctx.beginPath(); ctx.moveTo(x, y - r * 2); ctx.quadraticCurveTo(x, y, x + r * 2, y);
+        ctx.quadraticCurveTo(x, y, x, y + r * 2); ctx.quadraticCurveTo(x, y, x - r * 2, y);
+        ctx.quadraticCurveTo(x, y, x, y - r * 2); ctx.fill(); ctx.globalAlpha = 1;
+      } else if (e.type === 'coins') {
+        ctx.globalAlpha = Math.min(1, (1 - p) * 3);
+        for (const c of e.coins) { // מטבע מסתובב = אליפסה שמתרחבת ומצטמצמת
+          const x = e.x + c.vx * e.t, y = e.y + c.vy * e.t + 130 * U * e.t * e.t;
+          ctx.fillStyle = '#f5bd1f'; ctx.strokeStyle = '#b97f00'; ctx.lineWidth = Math.max(1, c.r * .22);
+          ctx.beginPath(); ctx.ellipse(x, y, Math.max(c.r * .2, c.r * Math.abs(Math.cos(e.t * 12 + c.p))), c.r, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      } else if (e.type === 'splash') {
+        ctx.strokeStyle = `rgba(255,255,255,${1 - p})`; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(e.x, e.y, 10 + p * 40, 4 + p * 10, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function updateHud() {
+    $('hCaught').textContent = caught;
+    paintMenorah();
+    $('doneBtn').classList.toggle('hidden', !running || caught + missed < DONE_AFTER);
+    // אחרי DONE_AFTER מתנות "סיימתי" מחליף את כפתור הדילוג; במסך הבחירה ובטופס שניהם מוסתרים
+    $('skipBtn').classList.toggle('hidden', running ? caught + missed >= DONE_AFTER : $('start').classList.contains('hidden'));
+    $('hLeft').textContent = queue.length + (phase === 'next' ? 0 : 1);
+  }
+
+  // ---------- מסכים ----------
+  function startGame() {
+    sign.className = 'out-right';
+    $('start').classList.add('hidden'); $('end').classList.add('hidden');
+    running = true; reset();
+    Sound.init(); Sound.click(); Sound.startMusic(); // הלחיצה על הכפתור מאפשרת שמע גם בטלפון
+  }
+  // skipped: הגיעו לבחירה דרך כפתור "בלי לשחק"
+  function endGame(skipped) {
+    const picking = skipped === true && !caught;
+    $('start').classList.add('hidden'); $('skipBtn').classList.add('hidden');
+    running = false; gifts = []; shots = []; effects = effects.filter(e => e.type !== 'fly'); quake = 0;
+    $('doneBtn').classList.add('hidden'); clearTimeout(toastT); $('toast').className = '';
+    Sound.stopMusic(); picking ? Sound.click() : Sound.end(caught > 0);
+    $('againBtn').textContent = picking ? 'בעצם בא לי לשחק' : 'לשחק שוב';
+    $('endTitle').textContent = picking ? 'בוחרים מתנות! 🎁' : caught ? 'כל הכבוד!' : 'אוי, הכול נפל לים 🌊';
+    $('endText').textContent = picking ? 'מסמנים ✓ ליד כל מתנה שרוצים לקבל.' : (caught
+      ? `תפסת ${caught} מתוך ${BUSINESSES.length} מתנות${candlesLit() === 2 ? ' והדלקת נר אחד' : candlesLit() > 2 ? ` והדלקת ${candlesLit() - 1} נרות` : ''}! `
+      : 'לא נורא – ')
+      + 'אפשר לסמן ✓ מתנות שרוצים להוסיף, ולהוריד את הסימון ממה שלא מתאים.';
+    buildPickList();
+    $('end').classList.remove('hidden');
+  }
+
+  // ---------- בחירת מתנות בסוף ----------
+  // קודם מה שנתפס (מסומן), ומתחתיו המתנות שאפשר להוסיף (בלי סימון)
+  let picked = new Set();
+  function buildPickList() {
+    picked = new Set(wonList.filter(b => b.raffle !== 'all').map(b => b.i)); // הגרלת "all" כלולה בהרשמה ולא נבחרת
+    const all = BUSINESSES.map((b, i) => ({ ...b, i }));
+    const notYet = all.filter(b => !picked.has(b.i) && b.raffle !== 'all');
+    const got = all.filter(b => picked.has(b.i));
+    const ul = $('wonList'); ul.innerHTML = ''; ul.scrollTop = 0;
+    const section = (title, list) => {
+      if (!list.length) return;
+      const h = document.createElement('li'); h.className = 'sec'; h.textContent = title; ul.append(h);
+      for (const b of list) ul.append(pickRow(b));
+    };
+    section(`המתנות שתפסת (${got.length})`, got);
+    notYet.sort((a, b) => !!b.raffle - !!a.raffle); // הגרלות קודם
+    section('כלול בכל הרשמה', all.filter(b => b.raffle === 'all'));
+    section(got.length ? `אפשר להוסיף גם (${notYet.length})` : `המתנות ביריד (${notYet.length})`, notYet);
+    updatePickCount();
+  }
+  function pickRow(b) {
+    const locked = b.raffle === 'all';
+    const li = document.createElement('li'); li.className = (locked ? 'on' : 'pick') + (picked.has(b.i) ? ' on' : '');
+    li.setAttribute('role', 'checkbox'); li.tabIndex = 0;
+    li.setAttribute('aria-checked', picked.has(b.i));
+    const dot = document.createElement('span'); dot.className = 'dot'; fillLogo(dot, b);
+    const txt = document.createElement('span'); txt.className = 'txt';
+    const nm = document.createElement('b'); nm.textContent = b.name;
+    const gf = document.createElement('small'); gf.textContent = b.gift;
+    txt.style.flex = 1;
+    txt.append(nm, document.createElement('br'), gf);
+    if (b.raffle) {
+      const rf = document.createElement('small'); rf.className = 'raffle';
+      rf.textContent = b.raffle === 'all' ? '🏆 כל הנרשמים משתתפים בהגרלה, והפרטים עוברים לכיוון' : '🏆 סימון = השתתפות בהגרלה';
+      txt.append(document.createElement('br'), rf);
+    }
+    const box = document.createElement('span'); box.className = 'check'; box.textContent = '✓';
+    li.append(dot, txt, box);
+    if (locked) { li.style.padding = '9px 10px'; li.setAttribute('aria-disabled', 'true'); li.setAttribute('aria-checked', 'true'); return li; }
+    const toggle = () => {
+      const on = !picked.has(b.i);
+      on ? picked.add(b.i) : picked.delete(b.i);
+      li.classList.toggle('on', on); li.setAttribute('aria-checked', on);
+      on ? Sound.click() : Sound.shoot();
+      updatePickCount();
+    };
+    li.onclick = toggle;
+    li.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); } };
+    return li;
+  }
+  function updatePickCount() {
+    const n = picked.size;
+    $('pickCount').textContent = n === 1 ? "נבחרה מתנה אחת 🎁" : n ? `נבחרו ${n} מתנות 🎁` : 'עוד לא נבחרו מתנות';
+    $('confirmBtn').textContent = !n ? 'קודם מסמנים מתנה' : n === 1 ? 'לקבל את המתנה למייל' : `לקבל ${n} מתנות למייל`;
+    $('confirmBtn').disabled = !n; $('confirmBtn').style.opacity = n ? 1 : .5;
+  }
+  // ---------- טופס קבלת המתנות ----------
+  const store = {
+    get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+  $('confirmBtn').onclick = () => {
+    const n = picked.size;
+    $('leadTitle').textContent = n === 1 ? 'לאן לשלוח את המתנה?' : `לאן לשלוח ${n} מתנות?`;
+    if (!$('leadName').value) $('leadName').value = store.get('hanukkahName');
+    if (!$('leadEmail').value) $('leadEmail').value = store.get('hanukkahEmail');
+    $('leadErr').textContent = '';
+    $('leadForm').classList.remove('hidden'); $('leadDone').classList.add('hidden');
+    $('end').classList.add('hidden'); $('lead').classList.remove('hidden');
+    Sound.click();
+  };
+  $('leadBack').onclick = () => { $('lead').classList.add('hidden'); $('end').classList.remove('hidden'); };
+  $('leadAgain').onclick = () => { $('lead').classList.add('hidden'); startGame(); };
+  $('lead').onsubmit = async e => {
+    e.preventDefault();
+    if ($('leadSend').disabled) return;
+    const name = $('leadName').value.trim(), email = $('leadEmail').value.trim();
+    if (!name) { $('leadErr').textContent = 'נשאר רק למלא שם'; return; }
+    $('leadSend').disabled = $('leadBack').disabled = true; $('leadSend').textContent = 'שולחים...'; $('leadErr').textContent = '';
+    try {
+      const res = await fetch('/api/finale', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fair: 'hanukkah', name, email, consent: $('leadConsent').checked,
+          shopIds: BUSINESSES.filter((b, i) => picked.has(i)).map(b => b.id),
+          caughtCount: caught, ref: PARAMS.get('ref') || '',
+        }),
+      });
+      if (res.status === 400) throw new Error('invalid');
+      const out = await res.json();
+      // מוודאים שענה השרת המעודכן, ולא גרסה ישנה ששומרת ליריד אחר
+      if (!res.ok || !out.ok || out.fair !== 'hanukkah') throw new Error('save');
+      store.set('hanukkahName', name); store.set('hanukkahEmail', email);
+      $('leadTitle').textContent = 'איזה כיף, הבחירה נשמרה! 🎉';
+      const chosen = BUSINESSES.filter((b, i) => picked.has(i));
+      const raffles = BUSINESSES.filter((b, i) => b.raffle === 'all' || (b.raffle && picked.has(i)));
+      $('leadDoneText').textContent = [
+        out.returning && 'הוספנו את הבחירה למה שכבר שמור לך.',
+        chosen.some(b => !b.raffle) && 'העסקים ישלחו את המתנות למייל בע"ה בימים הקרובים.',
+        raffles.length && '🏆 נכנסת להגרלה על ' + raffles.map(b => b.gift.replace(/^הגרלה: /, '')).join(' ועל ') + '.',
+        !out.returning && out.mailed && 'שלחנו לך מייל עם הרשימה.',
+      ].filter(Boolean).join(' ');
+      $('leadForm').classList.add('hidden'); $('leadDone').classList.remove('hidden');
+      Sound.success(3);
+    } catch (err) {
+      $('leadErr').textContent = err.message === 'invalid' ? 'כדאי לבדוק שהמייל נכתב נכון' : 'השליחה לא הצליחה, נסו שוב בעוד רגע';
+    } finally {
+      $('leadSend').disabled = $('leadBack').disabled = false; $('leadSend').textContent = 'שלחו לי!';
+    }
+  };
+  $('bizCount').textContent = BUSINESSES.length;
+  $('skipBtn').onclick = () => endGame(true);
+  $('doneBtn').onclick = () => { if (running) endGame(); };
+
+  // כפתור השתקה
+  const muteBtn = $('muteBtn');
+  const paintMute = () => { muteBtn.textContent = Sound.isMuted() ? '🔇' : '🔊'; muteBtn.setAttribute('aria-label', Sound.isMuted() ? 'הפעלת צלילים' : 'השתקה'); };
+  muteBtn.onclick = e => { e.stopPropagation(); Sound.init(); Sound.setMuted(!Sound.isMuted()); paintMute(); Sound.click(); };
+  muteBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  paintMute();
+
+  $('startBtn').onclick = startGame;
+  $('againBtn').onclick = startGame;
+
+  loaded.then(() => { reset(); requestAnimationFrame(frame); if (PARAMS.has('demo')) startGame(); });
+})();
+</script>
+</body>
+</html>
