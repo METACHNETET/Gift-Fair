@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>לוח התחרות ☕ – יריד המתנות</title>
+<!-- לוח תחרות ציבורי: כמה לידים כל עסק הביא דרך קישור התחרות שלו (/hanukkah/?ref=comp-<id>).
+     המספרים מ-/api/competition?fair=hanukkah – מספרים בלבד, בלי שמות ומיילים. מתעדכן בשרת כל חצי שעה. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: "Rubik", "Assistant", Arial, sans-serif; color: #4a2a17;
+    background: linear-gradient(180deg, #ffd9b8 0%, #ffeedd 35%, #fff7ef 100%); }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 22px 16px 40px; }
+  header { text-align: center; }
+  header img { width: 120px; height: 120px; object-fit: contain; filter: drop-shadow(0 8px 10px rgba(120,60,20,.25)); animation: bob 2.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-6px); } }
+  h1 { margin: 4px 0 6px; font-size: clamp(28px, 7vw, 40px); font-weight: 900; color: #b4471f; }
+  .sub { margin: 0; font-size: 15px; color: #7a4a2a; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 14px; padding: 14px 18px;
+    background: #fff; border-radius: 18px; box-shadow: 0 6px 18px rgba(150,80,30,.12); }
+  .total b { display: block; font-size: 30px; font-weight: 900; color: #d6603a; line-height: 1; }
+  .total span { font-size: 12px; color: #8a5a3a; }
+  .refresh { text-align: left; }
+  .refresh button { border: 0; border-radius: 999px; padding: 9px 18px; font: 700 14px inherit; font-family: inherit; cursor: pointer;
+    background: #e8743f; color: #fff; box-shadow: 0 3px 0 #b8552a; }
+  .refresh button:disabled { opacity: .6; }
+  .refresh small { display: block; margin-top: 5px; font-size: 11px; color: #9a6a4a; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  li { display: flex; align-items: center; gap: 12px; padding: 9px 12px; background: rgba(255,255,255,.75); border: 1px solid #f3d6bd; border-radius: 14px; }
+  li.top { background: #fff3e2; border-color: #f0b27a; box-shadow: 0 4px 12px rgba(200,110,40,.14); }
+  .rank { width: 34px; text-align: center; font-weight: 800; font-size: 18px; color: #a0704f; flex-shrink: 0; }
+  .logo { width: 44px; height: 44px; border-radius: 50%; background: #fff; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 0 2px #f6dcc4; font-weight: 800; color: #fff; }
+  .logo img { width: 100%; height: 100%; object-fit: contain; }
+  .info { flex: 1; min-width: 0; }
+  .name { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track { height: 7px; margin-top: 6px; border-radius: 99px; background: #f6e2d0; overflow: hidden; }
+  .fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f4a261, #d6603a); transition: width .8s ease; }
+  .count { width: 50px; text-align: center; flex-shrink: 0; }
+  .count b { display: block; font-size: 21px; font-weight: 900; color: #d6603a; line-height: 1.1; }
+  .count b.zero { color: #c9a68c; }
+  .count span { font-size: 10px; color: #9a6a4a; }
+  .msg { text-align: center; padding: 40px 0; color: #9a6a4a; }
+  .err { text-align: center; padding: 14px; border-radius: 12px; background: #ffe3dc; color: #9b2c1c; font-size: 14px; }
+  .note { margin-top: 18px; text-align: center; font-size: 12px; color: #9a6a4a; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="assets/mug/cheer.webp" alt="">
+    <h1>לוח התחרות</h1>
+    <p class="sub">כמה לידים כל עסק הביא ליריד המתנות דרך קישור התחרות שלו</p>
+  </header>
+  <div class="bar">
+    <div class="total"><b id="total">—</b><span>לידים דרך קישורי התחרות</span></div>
+    <div class="refresh"><button id="reload">רענון</button><small id="updated"></small></div>
+  </div>
+  <div id="err" class="err" hidden>לא הצלחנו לטעון את התוצאות. נסו לרענן בעוד רגע.</div>
+  <ol id="list"><li class="msg" style="display:block;border:0;background:none">טוען תוצאות...</li></ol>
+  <p class="note">ליד נספר כשמישהי נכנסת דרך קישור התחרות של העסק, משחקת ומשאירה מייל.<br>כל מייל נספר פעם אחת. התוצאות מתעדכנות כל חצי שעה.</p>
+</div>
+<script src="businesses.js?v=14"></script>
+<script>
+  // מזהה התחרות של כל עסק: ה-id בלי hk- (ספיישל: special), ועוד דבורי – מנהלת היריד. בקישור: ?ref=comp-w-<מזהה>
+  const compId = b => b.id === 'hk-kivun-bathrobe' ? 'special' : b.id.replace(/^hk-/, '');
+  // תחרות החורף (מ-14.12) סופרת רק קישורי comp-w-<id>. קישורי comp-hk-<id> הם של תחרות חנוכה הקודמת – לא נספרים כאן.
+  const ROWS = window.BUSINESSES.map(b => ({ keys: ['w-' + compId(b)], name: b.name, logo: b.logo, color: b.color }))
+    .concat([{ keys: ['w-dvori'], name: 'דבורי זילברשטיין', color: '#b4471f' }]);
+  const MEDALS = { 1: '🥇', 2: '🥈', 3: '🥉' };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function render(counts) {
+    const rows = ROWS.map(r => ({ ...r, count: r.keys.reduce((s, k) => s + (counts[k] || 0), 0) }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'he'));
+    rows.forEach(r => { r.rank = 1 + rows.filter(x => x.count > r.count).length; }); // תיקו = אותו מקום
+    const max = Math.max(1, ...rows.map(r => r.count));
+    $('total').textContent = rows.reduce((s, r) => s + r.count, 0);
+    $('list').innerHTML = rows.map(r => {
+      const top = r.count > 0 && r.rank <= 3;
+      const logo = r.logo ? `<img src="${esc(r.logo)}" alt="" loading="lazy">` : esc(r.name.slice(0, 1));
+      return `<li class="${top ? 'top' : ''}">
+        <div class="rank">${r.count > 0 ? (MEDALS[r.rank] || r.rank) : '·'}</div>
+        <div class="logo" style="${r.logo ? '' : `background:${esc(r.color || '#d6603a')}`}">${logo}</div>
+        <div class="info"><div class="name">${esc(r.name)}</div><div class="track"><div class="fill" style="width:${r.count / max * 100}%"></div></div></div>
+        <div class="count"><b class="${r.count ? '' : 'zero'}">${r.count}</b><span>לידים</span></div>
+      </li>`;
+    }).join('');
+  }
+
+  async function load() {
+    $('reload').disabled = true; $('reload').textContent = 'מרענן...'; $('err').hidden = true;
+    try {
+      const res = await fetch('/api/competition?fair=hanukkah');
+      if (!res.ok) throw new Error(res.status);
+      const body = await res.json();
+      render(body.counts || {});
+      if (body.updatedAt) $('updated').textContent = 'עודכן ב-' + new Date(body.updatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      $('err').hidden = false;
+      if ($('list').querySelector('.msg')) $('list').innerHTML = '';
+    }
+    $('reload').disabled = false; $('reload').textContent = 'רענון';
+  }
+  $('reload').onclick = load;
+  load();
+</script>
+</body>
+</html>
