@@ -45,7 +45,7 @@ window.BUSINESSES = [
   { id: 'hk-leybedik-guitar', name: 'מכון לייבעדיק', gift: 'ללמוד לנגן שיר ב־8 דקות', logo: 'logos/leybedik.webp', icon: 'icons/29-leybedik-guitar.webp', color: '#a16207' },
   { id: 'hk-bemaster-rocket', name: 'בימאסטר', gift: 'המדריך להגדלת ההכנסה בהוראה – "ההוראה שלך שווה יותר"', logo: 'logos/bemaster.webp', icon: 'icons/30-bemaster-rocket.webp', color: '#104066' },
   { id: 'hk-us-benefits-passport', name: 'U.S. Benefits', gift: 'המדריך לבדיקת כדאיות לאזרחות אמריקאית לילדים שלך', logo: 'logos/us-benefits.webp', icon: 'icons/31-us-benefits-passport.webp', color: '#1d4ed8' },
-  { id: 'hk-heny-fisher-moon-star', name: 'הני פישר', gift: '"אמא, לילה, תינוק" – מה את צריכה לעשות עכשיו כדי ליהנות מלילה טוב יחד עם התינוק, בהתאם לדפוסי השינה שלכם', logo: 'logos/heny-fisher.webp', icon: 'icons/32-heny-fisher-moon-star.webp', color: '#1e3a8a' },
+  { id: 'hk-heny-fisher-moon-star', name: 'הני פישר – אמא, לילה, תינוק – כאן זה קורה יחד!', gift: '"אמא, לילה, תינוק" – מה את צריכה לעשות עכשיו כדי ליהנות מלילה טוב יחד עם התינוק, בהתאם לדפוסי השינה שלכם', logo: 'logos/heny-fisher.webp', icon: 'icons/32-heny-fisher-moon-star.webp', color: '#1e3a8a' },
   { id: 'hk-shari-katan-map', name: 'שרי קטן', gift: 'מפת הניווט שתעצור את מעגל הגאות והשפל ותביא יציבות לעסק שלך', logo: '/b2bfair/logos/b2b-15.png', icon: 'icons/shari-katan-map.svg', color: '#d81818' },
   // חסויות והגרלות
   { id: 'hk-olam-male-cards', name: 'עולם מלא', gift: 'אבחון קלפי היגדים, פענוח ראשוני של סגנון האישיות של הבת, ללא עלות', logo: 'logos/olam-male.webp', icon: 'icons/37-olam-male-cards.webp', color: '#1b5a2e' },
