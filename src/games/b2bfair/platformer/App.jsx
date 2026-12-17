@@ -2246,13 +2246,14 @@ function App() {
                 ref={(el) => {
                   keyElementsRef.current[k.id] = el
                 }}
-                className="key-item"
+                className={`key-item${k.gift.featured ? ' key-item--featured' : ''}`}
                 style={{ left: k.x, top: k.y }}
                 title={`${k.gift.businessName} — ${k.gift.giftName}`}
               >
                 <span className={`key-item__logo${k.gift.wideSign ? ' key-item__logo--wide' : ''}`}>
                   <GiftLogo gift={k.gift} />
                 </span>
+                {k.gift.featured && <span className="key-item__star" aria-hidden="true">⭐</span>}
                 <span className="key-item__key" aria-hidden="true">🔑</span>
               </div>
             ))}

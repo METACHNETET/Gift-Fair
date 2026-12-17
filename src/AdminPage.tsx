@@ -8,7 +8,9 @@ import { Shop } from "./types";
 import GENERATED_SHOPS from "./shops-data";
 import { STORES as SUMMER_STORES } from "./games/summerfair/shops-data";
 import { BUSINESSES as B2B_BUSINESSES } from "./games/b2bfair/platformer/businesses";
-import { RefreshCw, LogOut, Download, ChevronDown, ChevronUp } from "lucide-react";
+import { HANUKKAH_BUSINESSES } from "./games/hanukkah/businesses";
+import { RefreshCw, LogOut, Download, ChevronDown, ChevronUp, Mail } from "lucide-react";
+import { Link } from "react-router-dom";
 
 // ─── Admin config ─────────────────────────────────────────────────────────────
 const ADMIN_EMAILS = ["d0527181611@gmail.com", "dvoraz@schoolframe.net"];
@@ -57,15 +59,31 @@ interface AllLead {
 
 // ירידים "פשוטים" (יריד החופש, יריד B2B): finale_leads + early_signups, בלי shop_interests.
 // אותו דשבורד משמש את שניהם — רק רשימת העסקים ושם הקובץ שונים.
-type SimpleFairId = "summerfair" | "b2bfair";
+type SimpleFairId = "summerfair" | "b2bfair" | "hanukkah";
 type ActiveFair = "giftfair" | SimpleFairId;
 
 const SIMPLE_FAIR_STORES: Record<SimpleFairId, { id: string; name: string; gift: string }[]> = {
+  hanukkah: HANUKKAH_BUSINESSES,
   summerfair: SUMMER_STORES.map(store => ({ id: String(store.id), name: store.name, gift: store.gift })),
   b2bfair: B2B_BUSINESSES.map((b: { id: string; businessName: string; giftName: string }) => ({
     id: b.id, name: b.businessName, gift: b.giftName,
   })),
 };
+
+// ─── תחרות קישורי רף ──────────────────────────────────────────────────────────
+// לכל עסק קישור ייעודי לתחרות: /<fair>?ref=comp-<businessId>. המשחק כבר שומר את ref
+// על כל ליד (finale_leads + early_signups), כך שהספירה נעשית כאן בלי לגעת במשחק.
+// ליד = אימייל ייחודי שנכנס דרך הקישור (משחק שלא השאיר מייל לא נספר).
+const COMPETITION_REF_PREFIX = "comp-";
+const competitionRef = (businessId: string) => `${COMPETITION_REF_PREFIX}${businessId}`;
+const competitionLink = (fairId: SimpleFairId, businessId: string) =>
+  `${window.location.origin}/${fairId}?ref=${competitionRef(businessId)}`;
+
+interface CompetitionRow {
+  id: string;
+  name: string;
+  leads: { name: string; email: string }[];
+}
 
 interface SimpleFairData {
   shops: SummerShopWithLeads[];
@@ -73,11 +91,12 @@ interface SimpleFairData {
   earlySignups: EarlySignup[];
   refStats: RefStat[];
   exportedByShop: Record<string, Set<string>>;
+  competition: CompetitionRow[];
 }
 
-const EMPTY_SIMPLE_FAIR: SimpleFairData = { shops: [], finaleLeads: [], earlySignups: [], refStats: [], exportedByShop: {} };
+const EMPTY_SIMPLE_FAIR: SimpleFairData = { shops: [], finaleLeads: [], earlySignups: [], refStats: [], exportedByShop: {}, competition: [] };
 
-const FAIR_LABELS: Record<ActiveFair, string> = { giftfair: "יריד המתנות", summerfair: "יריד החופש", b2bfair: "יריד B2B" };
+const FAIR_LABELS: Record<ActiveFair, string> = { giftfair: "יריד המתנות", summerfair: "יריד החופש", b2bfair: "יריד B2B", hanukkah: "יריד חנוכה" };
 
 // ─── קריאה חסכונית מ-Firestore ────────────────────────────────────────────────
 // כל מסמך שנקרא מהשרת נכנס למטמון המקומי (persistentLocalCache). בטעינות הבאות
@@ -139,11 +158,17 @@ export default function AdminPage() {
   const [simpleFairs, setSimpleFairs] = useState<Record<SimpleFairId, SimpleFairData>>({
     summerfair: EMPTY_SIMPLE_FAIR,
     b2bfair: EMPTY_SIMPLE_FAIR,
+    hanukkah: EMPTY_SIMPLE_FAIR,
   });
 
   // ── Shared UI state ──
   const [expandedShopId, setExpandedShopId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"shops" | "refs">("shops");
+  const [activeTab, setActiveTab] = useState<"shops" | "refs" | "competition">("shops");
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
+  // לשונית התחרות קיימת רק ביריד B2B — במעבר ליריד אחר חוזרים ל"לפי עסק"
+  useEffect(() => {
+    if (activeFair !== "b2bfair" && activeTab === "competition") setActiveTab("shops");
+  }, [activeFair, activeTab]);
   const [fetching, setFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -259,7 +284,25 @@ export default function AdminPage() {
       refMap[r] = (refMap[r] ?? 0) + 1;
     });
 
+    // תחרות: אימיילים ייחודיים לכל קישור תחרות (גמר + נרשמות מוקדמות)
+    const compLeads: Record<string, Map<string, { name: string; email: string }>> = {};
+    const addCompLead = (ref: unknown, email: unknown, name: unknown) => {
+      if (typeof ref !== "string" || !ref.startsWith(COMPETITION_REF_PREFIX)) return;
+      if (typeof email !== "string" || !email.trim()) return;
+      const businessId = ref.slice(COMPETITION_REF_PREFIX.length);
+      const key = email.toLowerCase().trim();
+      const map = (compLeads[businessId] ??= new Map());
+      const prevName = map.get(key)?.name ?? "";
+      map.set(key, { name: (typeof name === "string" && name) || prevName, email });
+    };
+    finaleDocs.forEach(d => addCompLead(d.data().ref, d.data().email, d.data().name));
+    earlyDocs.forEach(d => addCompLead(d.data().ref, d.data().email, ""));
+    const competition: CompetitionRow[] = SIMPLE_FAIR_STORES[fairId]
+      .map(store => ({ id: store.id, name: store.name, leads: Array.from(compLeads[store.id]?.values() ?? []) }))
+      .sort((a, b) => b.leads.length - a.leads.length || a.name.localeCompare(b.name, "he"));
+
     const data: SimpleFairData = {
+      competition,
       shops: shopsWithLeads,
       finaleLeads: finaleDocs.map(d => ({
         name: d.data().name as string,
@@ -579,6 +622,7 @@ export default function AdminPage() {
             {lastUpdated && <p className="text-xs text-gray-400 mt-1">עודכן: {lastUpdated.toLocaleTimeString("he-IL")}</p>}
           </div>
           <div className="flex gap-2">
+            <Link to="/admin/newsletter"><Button variant="outline"><Mail className="w-4 h-4 ml-2" />דיוור</Button></Link>
             <Button variant="outline" onClick={fetchData} disabled={fetching}>
               <RefreshCw className={`w-4 h-4 ml-2 ${fetching ? "animate-spin" : ""}`} />
               רענן
@@ -612,6 +656,14 @@ export default function AdminPage() {
             }`}
           >
             🤖 יריד B2B
+          </button>
+          <button
+            onClick={() => { setActiveFair("hanukkah"); setExpandedShopId(null); }}
+            className={`px-5 py-2.5 rounded-full text-sm font-bold transition-colors ${
+              activeFair === "hanukkah" ? "bg-indigo-600 text-white shadow" : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50"
+            }`}
+          >
+            🕎 יריד חנוכה
           </button>
         </div>
 
@@ -668,7 +720,113 @@ export default function AdminPage() {
             className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${activeTab === "refs" ? "border-purple-600 text-purple-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
             לפי מפנה
           </button>
+          {activeFair === "b2bfair" && (
+            <button onClick={() => setActiveTab("competition")}
+              className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${activeTab === "competition" ? "border-amber-500 text-amber-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
+              🏆 תחרות
+            </button>
+          )}
         </div>
+
+        {/* Competition dashboard */}
+        {activeTab === "competition" && activeFair === "b2bfair" && (
+          fetching && sf.competition.length === 0 ? (
+            <div className="text-center py-16 text-gray-400">טוען נתונים...</div>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-4 text-center">
+                <div className="text-sm font-bold text-amber-700 mb-1">🎁 הפרס</div>
+                <p className="font-bold text-gray-800">
+                  העסק שיביא הכי הרבה לידים נכנס ליריד חנוכה במתנה, ואוסף גם שם לידים במתנה!
+                </p>
+              </div>
+              <div className="bg-white rounded-xl shadow p-4 flex items-center justify-between gap-4 flex-wrap">
+                <div>
+                  <div className="text-3xl font-bold text-amber-500">
+                    {sf.competition.reduce((s, r) => s + r.leads.length, 0)}
+                  </div>
+                  <div className="text-sm text-gray-500 mt-1">
+                    לידים שהגיעו דרך קישורי התחרות · {sf.competition.filter(r => r.leads.length > 0).length} עסקים הביאו לידים
+                  </div>
+                </div>
+                <Button variant="outline" onClick={() => downloadCsv(
+                  sf.competition.map(r => ({ עסק: r.name, מזהה: r.id, "קישור לתחרות": competitionLink("b2bfair", r.id), לידים: String(r.leads.length) })),
+                  "קישורי-תחרות-b2bfair.csv")}>
+                  <Download className="w-4 h-4 ml-2" />
+                  הורד את כל הקישורים (CSV)
+                </Button>
+              </div>
+
+              <div className="bg-white rounded-xl shadow overflow-hidden">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="bg-gray-100 border-b">
+                      <th className="p-3 text-right font-semibold text-gray-600 w-12">מקום</th>
+                      <th className="p-3 text-right font-semibold text-gray-600">עסק</th>
+                      <th className="p-3 text-center font-semibold text-gray-600 w-20">לידים</th>
+                      <th className="p-3 text-center font-semibold text-gray-600 w-32">קישור לתחרות</th>
+                      <th className="p-3 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sf.competition.map((row, i) => {
+                      const count = row.leads.length;
+                      // מקום משותף כשיש תיקו: המקום = 1 + מספר העסקים עם יותר לידים
+                      const rank = 1 + sf.competition.filter(r => r.leads.length > count).length;
+                      const medal = count > 0 ? ({ 1: "🥇", 2: "🥈", 3: "🥉" } as Record<number, string>)[rank] : undefined;
+                      const rowKey = `comp-${row.id}`;
+                      const isExpanded = expandedShopId === rowKey;
+                      const link = competitionLink("b2bfair", row.id);
+                      return (
+                        <React.Fragment key={row.id}>
+                          <tr className={`border-b transition-colors ${count > 0 ? "cursor-pointer hover:bg-gray-50" : ""} ${isExpanded ? "bg-amber-50" : ""}`}
+                            onClick={() => count > 0 && setExpandedShopId(isExpanded ? null : rowKey)}>
+                            <td className="p-3 text-gray-500 font-bold">{medal ?? (count > 0 ? rank : "—")}</td>
+                            <td className="p-3 font-medium">{row.name}</td>
+                            <td className="p-3 text-center">
+                              <span className={`inline-block px-3 py-1 rounded-full text-white font-bold text-sm ${count > 0 ? "bg-amber-500" : "bg-gray-300"}`}>{count}</span>
+                            </td>
+                            <td className="p-3 text-center" onClick={e => e.stopPropagation()}>
+                              <button
+                                title={link}
+                                onClick={async () => {
+                                  try { await navigator.clipboard.writeText(link); } catch { window.prompt("העתיקי את הקישור:", link); return; }
+                                  setCopiedLinkId(row.id);
+                                  setTimeout(() => setCopiedLinkId(c => (c === row.id ? null : c)), 1500);
+                                }}
+                                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${copiedLinkId === row.id ? "bg-green-500 text-white border-green-500" : "border-amber-300 text-amber-700 hover:bg-amber-50"}`}>
+                                {copiedLinkId === row.id ? "הועתק ✓" : "העתק קישור"}
+                              </button>
+                            </td>
+                            <td className="p-3 text-center text-gray-400">
+                              {count > 0 && (isExpanded ? <ChevronUp className="w-4 h-4 inline" /> : <ChevronDown className="w-4 h-4 inline" />)}
+                            </td>
+                          </tr>
+                          {isExpanded && (
+                            <tr className="bg-amber-50 border-b">
+                              <td colSpan={5} className="px-6 pb-4 pt-2">
+                                <div className="text-xs font-semibold text-amber-700 mb-2">לידים דרך הקישור ({count})</div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-64 overflow-y-auto">
+                                  {row.leads.map((l, idx) => (
+                                    <div key={idx} className="flex items-center gap-2 text-sm bg-white rounded px-3 py-1.5 shadow-sm">
+                                      {l.name && <span className="font-medium text-gray-800 truncate">{l.name}</span>}
+                                      {l.name && <span className="text-gray-400">·</span>}
+                                      <span className="text-gray-500 truncate" dir="ltr">{l.email}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )
+        )}
 
         {/* Table - shops */}
         {activeTab === "shops" && (

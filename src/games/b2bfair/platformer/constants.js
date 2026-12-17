@@ -35,7 +35,7 @@ export const TOP_FLOOR_BONUS_SECONDS = 15
 export const GIFT_POINTS = 100
 export const BOX_GIFT_POINTS = 200
 export const TOP_FLOOR_POINTS_MULTIPLIER = 2
-export const TOTAL_KEYS = Math.min(BUSINESSES.length, 30) // מפתח לכל עסק (יש 30 משבצות)
+export const TOTAL_KEYS = Math.min(BUSINESSES.length, 31) // מפתח לכל עסק (יש 31 משבצות: 30 + משבצת נוספת בקומה העליונה)
 
 // --- רקע: ספרייה רחבה עם שלוש קומות ---
 import libraryBackground from './assets/magnific__2d-sideview-platform-game-level-background-crossse__76353.png'
@@ -121,7 +121,8 @@ function buildLevel() {
     },
     {
       floorY: GROUND_Y,
-      xPositions: [0.05, 0.14, 0.28, 0.32, 0.41, 0.5, 0.59, 0.68, 0.77, 0.88],
+      // 0.345 (היה 0.32) — מרווח לשלט המוגדל של שרלין שמקובעת ב-0.28 (משבצת 22)
+      xPositions: [0.05, 0.14, 0.28, 0.345, 0.41, 0.5, 0.59, 0.68, 0.77, 0.88],
       jumps: [0, 36, 0, 68, 0, 48, 0, 72, 28, 0],
     },
   ]
@@ -140,11 +141,15 @@ function buildLevel() {
       xPositions.map((x, index) => ({
         x,
         y: floorY - 44 - Math.round(jumps[index] * jumpScale),
+        floorY,
       }))
     ),
+    // משבצת 31 (אינדקס 30) — בקומה העליונה, בין הסולם (0.56) למפתח שב-0.64.
+    // נוספה בסוף הרשימה כדי שאינדקסי המשבצות הקיימות (PINNED_SLOTS, קופסאות) לא יזוזו
+    { x: 0.6, y: FLOOR_1_Y - 44, floorY: FLOOR_1_Y },
   ]
 
-  // יש 30 משבצות; כשיש פחות עסקים, המפתחות מתפזרים באופן שווה על כל הקומות
+  // יש 31 משבצות; כשיש פחות עסקים, המפתחות מתפזרים באופן שווה על כל הקומות
   const usedSlotIndexes = Array.from({ length: TOTAL_KEYS }, (_, i) =>
     Math.min(keySlots.length - 1, Math.round((i * keySlots.length) / TOTAL_KEYS))
   )
@@ -154,6 +159,30 @@ function buildLevel() {
     const to = usedSlotIndexes.indexOf(slotIndex)
     if (from >= 0 && to >= 0) [COURSES[from], COURSES[to]] = [COURSES[to], COURSES[from]]
   }
+  // --- עסקים מובלטים (featured ב-businesses.js): שלט מוגדל ---
+  // שלט מוגדל צריך מקום: עסק מובלט שהוגרל למשבצת צפופה (שכן באותה קומה במרחק
+  // קטן מ-0.06) או למשבצת שמוסתרת בקופסת מתנה — מוחלף עם עסק רגיל שהוגרל
+  // למשבצת מרווחת. הבחירה בין המשבצות המרווחות אקראית, כך שעדיין אין מקום קבוע.
+  const giftBoxSlotIndexes = [2, 7, 13, 17, 20, 26]
+  const pinnedIds = new Set(Object.keys(PINNED_SLOTS))
+  const isRoomy = (slotIndex) =>
+    !giftBoxSlotIndexes.includes(slotIndex) &&
+    !usedSlotIndexes.some(
+      (other) =>
+        other !== slotIndex &&
+        keySlots[other].floorY === keySlots[slotIndex].floorY &&
+        Math.abs(keySlots[other].x - keySlots[slotIndex].x) < 0.06
+    )
+  COURSES.forEach((course, i) => {
+    if (!course.featured || pinnedIds.has(course.id) || isRoomy(usedSlotIndexes[i])) return
+    const candidates = COURSES.map((c, j) => j).filter(
+      (j) => !COURSES[j].featured && !pinnedIds.has(COURSES[j].id) && isRoomy(usedSlotIndexes[j])
+    )
+    if (candidates.length === 0) return
+    const j = candidates[Math.floor(Math.random() * candidates.length)]
+    ;[COURSES[i], COURSES[j]] = [COURSES[j], COURSES[i]]
+  })
+
   const courseBySlot = new Map(usedSlotIndexes.map((slotIndex, i) => [slotIndex, COURSES[i]]))
 
   // --- קופסאות מתנה (כמו קוביות "?" במריו): מכה מלמטה מקפיצה מפתח ---
@@ -161,8 +190,7 @@ function buildLevel() {
   // קופסה שאין מתחתיה מפתח (כי יש פחות עסקים ממשבצות) לא נבנית.
   const GIFT_BOX_SIZE = 40
   const GIFT_BOX_GAP_ABOVE_FLOOR = 130 // המרחק מהרצפה לתחתית הקופסה
-  const giftBoxSlotIndexes = [2, 7, 13, 17, 20, 26]
-  const floorYBySlotIndex = (index) => floorSlots[Math.floor(index / 10)].floorY
+  const floorYBySlotIndex = (index) => keySlots[index].floorY
   const giftBoxes = giftBoxSlotIndexes
     .filter((slotIndex) => courseBySlot.has(slotIndex))
     .map((slotIndex) => ({

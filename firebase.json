@@ -50,6 +50,10 @@
                                          "function":  "getShops"
                                      },
                                      {
+                                         "source":  "/api/competition",
+                                         "function":  "getShops"
+                                     },
+                                     {
                                          "source":  "/api/leads",
                                          "function":  "saveLead"
                                      },
@@ -66,8 +70,20 @@
                                          "function":  "sendB2BThankYou"
                                      },
                                      {
+                                         "source":  "/api/newsletter",
+                                         "function":  "newsletter"
+                                     },
+                                     {
+                                         "source":  "/api/unsubscribe",
+                                         "function":  "unsubscribe"
+                                     },
+                                     {
                                          "source":  "/api/clicker-phone",
                                          "function":  "clickerPhone"
+                                     },
+                                     {
+                                         "source":  "/api/resend-webhook",
+                                         "function":  "resendWebhook"
                                      },
                                      {
                                          "source":  "**",

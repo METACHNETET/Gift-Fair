@@ -12,6 +12,8 @@ interface FairCard {
   gradient: string;
   accentColor: string;
   available: boolean;
+  /** עמוד סטטי מחוץ לאפליקציית React (בתיקייה public) — נטען בטעינת דף מלאה */
+  external?: boolean;
 }
 
 const FAIRS: FairCard[] = [
@@ -46,9 +48,19 @@ const FAIRS: FairCard[] = [
     description: "טפסו בין קומות המכללה לעסקים, אספו מפתחות וגלו את דוכני היריד",
     gradient: "linear-gradient(135deg, #1e293b 0%, #78350f 50%, #d4af5f 100%)",
     accentColor: "#f1d896",
-    // עדיין לא גלוי בדף הירידים עד אישור העסקים המשתתפות — נגיש לבינתיים רק דרך קישור ישיר ל-/b2bfair.
-    // להצגה רגילה בדף: להחזיר ל-true.
-    available: false,
+    available: true,
+  },
+  {
+    id: "hanukkah",
+    path: "/hanukkah/",
+    title: "יריד חנוכה",
+    subtitle: "Hanukkah Fair",
+    emoji: "🕎",
+    description: "הזיזי את הרפסודה של הסופגנייה, ירי בסביבון ותפסי את המתנות שהעסקים שולחים מהענן",
+    gradient: "linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #f59e0b 100%)",
+    accentColor: "#fde68a",
+    available: true,
+    external: true,
   },
 ];
 
@@ -140,7 +152,7 @@ export default function FairHub() {
           {FAIRS.filter((fair) => fair.available).map((fair, i) => (
             <motion.button
               key={fair.id}
-              onClick={() => navigate(fair.path)}
+              onClick={() => (fair.external ? window.location.assign(fair.path) : navigate(fair.path))}
               className="relative rounded-3xl overflow-hidden text-right cursor-pointer border-0 p-0"
               style={{
                 background: fair.gradient,

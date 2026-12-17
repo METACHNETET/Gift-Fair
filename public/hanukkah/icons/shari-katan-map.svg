@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="cloth" x1="42" y1="48" x2="210" y2="200" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF1D6"/>
+      <stop offset="1" stop-color="#D8B98D"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="127" y1="87" x2="183" y2="147" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#68A9A7"/>
+      <stop offset="1" stop-color="#27666A"/>
+    </linearGradient>
+    <pattern id="knit" width="16" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 6C2 1 5 1 8 6s6 5 8 0" stroke="#A98762" stroke-opacity=".38" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M4 0v2m8 8v2" stroke="#FFF8E9" stroke-opacity=".72" stroke-width="1.5" stroke-linecap="round"/>
+    </pattern>
+    <filter id="shadow" x="8" y="24" width="240" height="222" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+  <path d="m36 202 63-21 61 19 61-21v24l-61 21-61-19-63 21v-24Z" fill="#173B3D" fill-opacity=".2" filter="url(#shadow)"/>
+  <g stroke-linejoin="round">
+    <path d="m34 72 63-22 62 18 64-22v139l-64 22-62-18-63 22V72Z" fill="url(#cloth)" stroke="#FFF2D8" stroke-width="11"/>
+    <path d="m34 72 63-22 62 18 64-22v139l-64 22-62-18-63 22V72Z" fill="url(#knit)" opacity=".8"/>
+    <path d="m97 50 1 139M159 68v140" stroke="#B38E64" stroke-opacity=".65" stroke-width="5"/>
+    <path d="M48 91 81 80m-32 25 27-9m-27 24 24-8m102-23 23-8m-23 22 29-10m-29 24 26-9" stroke="#B38E64" stroke-opacity=".58" stroke-width="3" stroke-linecap="round"/>
+    <path d="m47 154 18-13 15 3 12-10m80 33 17-11 20 2 11-10" stroke="#C88958" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 8"/>
+  </g>
+  <circle cx="158" cy="116" r="39" fill="#F8E8C8" stroke="url(#teal)" stroke-width="9"/>
+  <circle cx="158" cy="116" r="31" stroke="#FFF8E9" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/>
+  <path d="m158 89 8 22 22 5-22 7-8 22-8-22-22-7 22-5 8-22Z" fill="#C64F3D" stroke="#F8E8C8" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m158 89 8 22-8 5-8-5 8-22Z" fill="#F3A264"/>
+  <circle cx="158" cy="116" r="5" fill="#FFF2D8"/>
+</svg>

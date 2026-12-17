@@ -1,8 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap');
 
 .b2b-platformer .app-root {
-  width: 100vw;
-  height: 100vh;
+  /* העוטף (B2BFairGame) הוא position:fixed; inset:0 — כלומר בדיוק החלק הנראה
+     של המסך. 100vh בטלפון גבוה יותר מהחלק הנראה (כולל השטח שמאחורי סרגל
+     הדפדפן), ולכן כפתורי המגע בתחתית נחתכו. */
+  width: 100%;
+  height: 100%;
   position: relative;
   direction: rtl;
   font-family: 'Heebo', system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -2371,6 +2374,46 @@
   z-index: 1;
   inset: -2px -44px;
   padding: 3px 6px;
+}
+
+/* עסק מובלט (featured ב-businesses.js) — שלט מוגדל פי 1.4 (בערך בגודל השלט הרחב
+   של מרקר) עם הילה זהובה פועמת וכוכב. רק התצוגה גדלה — אזור האיסוף של המפתח
+   נשאר זהה. constants.js דואג שעסק מובלט יקבל משבצת מרווחת, כדי שלא יעלה על שכן */
+.b2b-platformer .key-item--featured {
+  z-index: 3;
+}
+
+.b2b-platformer .key-item--featured .key-item__logo {
+  transform: scale(1.4);
+  transform-origin: center bottom;
+  border: 2px solid #f2b94b;
+  animation: featured-glow 1.6s ease-in-out infinite;
+}
+
+.b2b-platformer .key-item__star {
+  position: absolute;
+  top: -48px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 16px;
+  line-height: 1;
+  filter: drop-shadow(0 0 4px rgba(242, 185, 75, 0.9));
+  pointer-events: none;
+}
+
+/* מובלט + רחב (שרלין, גילי אבלס): השלט הרחב כבר גדול — בלי הגדלה נוספת, אחרת
+   הוא עולה על השכנים. נשארים ההילה והכוכב */
+.b2b-platformer .key-item--featured .key-item__logo--wide {
+  transform: none;
+}
+
+.b2b-platformer .key-item--featured .key-item__logo--wide ~ .key-item__star {
+  top: -24px;
+}
+
+@keyframes featured-glow {
+  0%, 100% { box-shadow: 0 0 12px 2px rgba(242, 185, 75, 0.85); }
+  50% { box-shadow: 0 0 24px 8px rgba(255, 214, 102, 1); }
 }
 
 .b2b-platformer .key-item__key {

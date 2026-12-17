@@ -85,22 +85,23 @@ service cloud.firestore {
 
       // Finale leads (global, admin only)
       match /finale_leads/{finaleId} {
-        allow read: if true;
-        allow create: if true;
+        allow read: if isQuizAdmin(); // פרטים אישיים – מנהלות בלבד
+        allow create: if fairId != 'hanukkah'; // בחנוכה שומרים רק דרך השרת
         // Progressive save: allow updating only the running catch-progress fields
-        allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shopIds', 'caughtCount', 'updatedAt']);
+        allow update: if fairId != 'hanukkah' &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shopIds', 'caughtCount', 'updatedAt']);
       }
 
       // Early signups (email dialog at game start)
       match /early_signups/{signupId} {
-        allow read: if true;
-        allow create: if true;
+        allow read: if isQuizAdmin(); // פרטים אישיים – מנהלות בלבד
+        allow create: if fairId != 'hanukkah'; // בחנוכה שומרים רק דרך השרת
       }
 
       // Shop interests (auto-saved when user stops at a shop)
       match /shop_interests/{interestId} {
-        allow read: if true;
-        allow create: if true;
+        allow read: if isQuizAdmin(); // פרטים אישיים – מנהלות בלבד
+        allow create: if fairId != 'hanukkah'; // בחנוכה שומרים רק דרך השרת
       }
 
       // Tracks which leads were already exported per shop (admin dashboard "download new only")
@@ -132,9 +133,12 @@ service cloud.firestore {
                    data.name is string && data.name.size() > 1;
           }
 
-          // Any signed-in user can read leads (admin gate is enforced in the app)
-          allow read: if isSignedIn();
-          allow create: if true; // Anyone can sign up for a gift
+          // מנהלות, או בעלת החנות. רק בחנות עם מזהה אוטומטי (20 תווים): אחרת אפשר היה
+          // ליצור מסמך כמו "shop-1" על שם עצמך ולקרוא את הלידים של העסק
+          allow read: if isQuizAdmin() ||
+                         (isSignedIn() && shopId.matches('^[A-Za-z0-9]{20}$') &&
+                          get(/databases/$(database)/documents/fairs/$(fairId)/shops/$(shopId)).data.businessId == request.auth.uid);
+          allow create: if fairId != 'hanukkah'; // Anyone can sign up for a gift
         }
       }
     }
